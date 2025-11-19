@@ -1,32 +1,205 @@
----
-title: Set up your environment
-description: Learn how to set up your development environment to start building with Expo.
-hideTOC: true
-searchRank: 3
----
+cd nidalum-universe
+npm install @react-navigation/native
+npx expo install react-native-screens react-native-safe-area-context
+npm install @react-navigation/bottom-tabs
+import * as React from 'react';
+import { View, Text, StyleSheet, StatusBar } from 'react-native';
+import { NavigationContainer } from '@react-navigation/native';
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 
-import { DevelopmentEnvironmentInstructions } from '~/scenes/get-started/set-up-your-environment/DevelopmentEnvironmentInstructions';
-import { DevelopmentModeForm } from '~/scenes/get-started/set-up-your-environment/DevelopmentModeForm';
-import { PlatformAndDeviceForm } from '~/scenes/get-started/set-up-your-environment/PlatformAndDeviceForm';
+const Tab = createBottomTabNavigator();
 
-Let's set up a local development environment for running your project on Android and iOS.
+// ---------- ÉCRANS ----------
 
-## Where would you like to develop?
+function GateOfSoumaRaScreen() {
+  return (
+    <View style={styles.container}>
+      <View style={styles.portalCircle}>
+        <Text style={styles.portalTitle}>GATE OF SOUMA-RA</Text>
+        <Text style={styles.portalSubtitle}>Enter the NIDALUM Universe</Text>
+      </View>
+      <Text style={styles.helperText}>
+        Tap on the tabs below to explore Music, Books, Language, Gallery, Lore and Marketplace.
+      </Text>
+    </View>
+  );
+}
 
-We recommend using a real device to develop, since you'll get to see exactly what your users will see.
+function MusicScreen() {
+  return (
+    <View style={styles.container}>
+      <Text style={styles.screenTitle}>NIDALUM RITUAL SOUND</Text>
+      <Text style={styles.sectionText}>
+        Here will be the epic music player, visualizer and categories:
+        Sacred Hymns, Epic Battle Themes, Ancestral Flutes, Nidalum Voices.
+      </Text>
+    </View>
+  );
+}
 
-<PlatformAndDeviceForm />
+function BooksScreen() {
+  return (
+    <View style={styles.container}>
+      <Text style={styles.screenTitle}>LE SOUFFLE ET LA PAROLE</Text>
+      <Text style={styles.sectionText}>
+        Here will be the list of tomes, scroll previews and the interactive map of Nidalum.
+      </Text>
+    </View>
+  );
+}
 
-## How would you like to develop?
+function LanguageScreen() {
+  return (
+    <View style={styles.container}>
+      <Text style={styles.screenTitle}>NIDALUM LANGUAGE</Text>
+      <Text style={styles.sectionText}>
+        Here will be the mini-dictionary, audio pronunciation, sacred flashcards and daily quests.
+      </Text>
+    </View>
+  );
+}
 
-Expo Go is a sandbox for trying out Expo quickly. A development build is a build of your own app that includes Expo's developer tools.
+function GalleryScreen() {
+  return (
+    <View style={styles.container}>
+      <Text style={styles.screenTitle}>VISIONS OF NIDALUM</Text>
+      <Text style={styles.sectionText}>
+        Here will be the 3D characters: warriors, sacred women, veilleurs, musicians with animations.
+      </Text>
+    </View>
+  );
+}
 
-<DevelopmentModeForm />
+function LoreScreen() {
+  return (
+    <View style={styles.container}>
+      <Text style={styles.screenTitle}>THE CODEX OF SOUMA-RA</Text>
+      <Text style={styles.sectionText}>
+        Here will be the chronology, entities, rituals, maps, tribes and clans.
+      </Text>
+    </View>
+  );
+}
 
----
+function MarketplaceScreen() {
+  return (
+    <View style={styles.container}>
+      <Text style={styles.screenTitle}>NIDALUM MARKETPLACE</Text>
+      <Text style={styles.sectionText}>
+        Here will be covers, posters, merch and exclusive music packs presented as sacred artifacts.
+      </Text>
+    </View>
+  );
+}
 
-<DevelopmentEnvironmentInstructions />
+// ---------- APP PRINCIPALE ----------
 
-## Next step
+export default function App() {
+  return (
+    <NavigationContainer>
+      <StatusBar barStyle="light-content" />
+      <Tab.Navigator
+        screenOptions={{
+          headerStyle: { backgroundColor: '#050814' },
+          headerTintColor: '#F7D26A',
+          tabBarStyle: { backgroundColor: '#050814', borderTopColor: '#15192A' },
+          tabBarActiveTintColor: '#F7D26A',
+          tabBarInactiveTintColor: '#6B7AA8',
+        }}
+      >
+        <Tab.Screen
+          name="Gate"
+          component={GateOfSoumaRaScreen}
+          options={{ title: 'Gate of Souma-Ra' }}
+        />
+        <Tab.Screen
+          name="Music"
+          component={MusicScreen}
+          options={{ title: 'Music' }}
+        />
+        <Tab.Screen
+          name="Books"
+          component={BooksScreen}
+          options={{ title: 'Books' }}
+        />
+        <Tab.Screen
+          name="Language"
+          component={LanguageScreen}
+          options={{ title: 'Language' }}
+        />
+        <Tab.Screen
+          name="Gallery"
+          component={GalleryScreen}
+          options={{ title: 'Gallery' }}
+        />
+        <Tab.Screen
+          name="Lore"
+          component={LoreScreen}
+          options={{ title: 'Lore' }}
+        />
+        <Tab.Screen
+          name="Marketplace"
+          component={MarketplaceScreen}
+          options={{ title: 'Market' }}
+        />
+      </Tab.Navigator>
+    </NavigationContainer>
+  );
+}
 
-You have a project and a development environment. Now it's time to start developing.
+// ---------- STYLES ----------
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#050814', // noir profond
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 20,
+  },
+  portalCircle: {
+    borderWidth: 2,
+    borderColor: '#F7D26A', // or ancien
+    borderRadius: 999,
+    paddingVertical: 40,
+    paddingHorizontal: 30,
+    alignItems: 'center',
+    backgroundColor: '#050814',
+    shadowColor: '#00B4FF', // bleu astral léger
+    shadowOpacity: 0.7,
+    shadowOffset: { width: 0, height: 0 },
+    shadowRadius: 20,
+    elevation: 15,
+  },
+  portalTitle: {
+    color: '#F7D26A',
+    fontSize: 18,
+    letterSpacing: 3,
+    fontWeight: '700',
+  },
+  portalSubtitle: {
+    color: '#9FB3FF',
+    marginTop: 10,
+    fontSize: 14,
+    textAlign: 'center',
+  },
+  helperText: {
+    color: '#7F8AB5',
+    marginTop: 30,
+    fontSize: 13,
+    textAlign: 'center',
+  },
+  screenTitle: {
+    color: '#F7D26A',
+    fontSize: 20,
+    fontWeight: '700',
+    marginBottom: 10,
+    textAlign: 'center',
+  },
+  sectionText: {
+    color: '#C3CCE8',
+    fontSize: 14,
+    textAlign: 'center',
+    lineHeight: 20,
+  },
+});
