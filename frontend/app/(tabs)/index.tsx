@@ -21,6 +21,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Track } from '../../src/types';
 import { DEMO_TRACKS } from '../../src/data/demoTracks';
 import * as DocumentPicker from 'expo-document-picker';
+import { router } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export default function LibraryScreen() {
@@ -257,6 +258,12 @@ export default function LibraryScreen() {
 
       {/* Header */}
       <View style={styles.header}>
+        <TouchableOpacity
+          style={styles.settingsGear}
+          onPress={() => router.push('/settings')}
+        >
+          <Ionicons name="settings-outline" size={22} color={colors.textSecondary} />
+        </TouchableOpacity>
         <View style={[styles.headerIcon, { backgroundColor: colors.primary + '20' }]}>
           <Ionicons name="library" size={28} color={colors.primary} />
         </View>
@@ -429,6 +436,7 @@ const styles = StyleSheet.create({
   gradient: { position: 'absolute', top: 0, left: 0, right: 0, height: 350 },
 
   header: { alignItems: 'center', paddingTop: 16, paddingBottom: 12 },
+  settingsGear: { position: 'absolute', top: 16, right: 20, padding: 8, zIndex: 10 },
   headerIcon: { width: 56, height: 56, borderRadius: 18, alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
   brandName: { fontSize: 14, fontWeight: '900', letterSpacing: 4, marginBottom: 4 },
   headerTitle: { fontSize: 28, fontWeight: '800' },
