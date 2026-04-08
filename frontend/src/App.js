@@ -363,59 +363,87 @@ const Equalizer = ({ onClose }) => {
       </div>
       
       {/* EQ Bands */}
-      <div className="flex-1 px-4 pt-6 pb-8 overflow-hidden">
-        <p className="text-zinc-400 text-xs uppercase tracking-[0.2em] font-manrope mb-4">Manual Adjustment</p>
-        <div className="h-full flex items-stretch justify-between gap-1">
-          {EQ_BANDS.map((band, index) => (
-            <div key={band.freq} className="flex flex-col items-center flex-1">
-              {/* Gain value */}
-              <span className="text-emerald-400 text-xs font-manrope mb-2">
-                {eqGains[index] > 0 ? "+" : ""}{eqGains[index]}
-              </span>
-              
-              {/* Vertical slider */}
-              <div className="flex-1 relative flex justify-center min-h-[200px]">
-                <div className="absolute inset-y-0 w-1 bg-zinc-800 rounded-full">
-                  {/* Zero line */}
-                  <div className="absolute left-1/2 top-1/2 w-3 h-0.5 bg-zinc-600 -translate-x-1/2" />
+      <div className="flex-1 px-2 pt-6 pb-4 overflow-hidden">
+        <p className="text-zinc-400 text-xs uppercase tracking-[0.2em] font-manrope mb-4 px-2">Manual Adjustment</p>
+        
+        {/* dB Scale on left */}
+        <div className="flex h-[280px]">
+          <div className="flex flex-col justify-between text-zinc-600 text-[10px] font-manrope pr-2 py-2">
+            <span>+12</span>
+            <span>+6</span>
+            <span>0</span>
+            <span>-6</span>
+            <span>-12</span>
+          </div>
+          
+          {/* EQ Sliders */}
+          <div className="flex-1 flex items-stretch justify-between">
+            {EQ_BANDS.map((band, index) => (
+              <div key={band.freq} className="flex flex-col items-center w-[9%]">
+                {/* Gain value */}
+                <span className={`text-xs font-manrope font-medium mb-2 ${
+                  eqGains[index] > 0 ? "text-emerald-400" : eqGains[index] < 0 ? "text-red-400" : "text-zinc-500"
+                }`}>
+                  {eqGains[index] > 0 ? "+" : ""}{eqGains[index]}
+                </span>
+                
+                {/* Slider container */}
+                <div className="flex-1 relative flex flex-col items-center w-full">
+                  {/* Background track */}
+                  <div className="absolute inset-x-0 top-0 bottom-0 flex justify-center">
+                    <div className="w-1 h-full bg-zinc-800 rounded-full">
+                      {/* Zero line marker */}
+                      <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-3 h-0.5 bg-zinc-600" />
+                    </div>
+                  </div>
+                  
+                  {/* Active fill */}
+                  <div className="absolute inset-x-0 flex justify-center pointer-events-none">
+                    <div 
+                      className="w-1 bg-emerald-500 rounded-full transition-all"
+                      style={{
+                        position: 'absolute',
+                        left: '50%',
+                        transform: 'translateX(-50%)',
+                        top: eqGains[index] >= 0 ? `${50 - (eqGains[index] / 12 * 50)}%` : '50%',
+                        bottom: eqGains[index] < 0 ? `${50 + (eqGains[index] / 12 * 50)}%` : '50%',
+                        opacity: isEqEnabled ? 1 : 0.3
+                      }}
+                    />
+                  </div>
+                  
+                  {/* Range input */}
+                  <input
+                    type="range"
+                    min="-12"
+                    max="12"
+                    step="1"
+                    value={eqGains[index]}
+                    onChange={(e) => setEqBandGain(index, parseInt(e.target.value))}
+                    disabled={!isEqEnabled}
+                    className="eq-slider"
+                    data-testid={`eq-band-${band.freq}`}
+                    aria-label={`${band.label} Hz equalizer band`}
+                  />
                 </div>
-                <input
-                  type="range"
-                  min="-12"
-                  max="12"
-                  step="1"
-                  value={eqGains[index]}
-                  onChange={(e) => setEqBandGain(index, parseInt(e.target.value))}
-                  disabled={!isEqEnabled}
-                  className="eq-slider absolute inset-0 w-full cursor-pointer"
-                  style={{ writingMode: "vertical-lr", direction: "rtl" }}
-                  data-testid={`eq-band-${band.freq}`}
-                />
-                {/* Fill indicator */}
-                <div 
-                  className="absolute left-1/2 w-1 bg-emerald-500 rounded-full transition-all -translate-x-1/2"
-                  style={{
-                    top: eqGains[index] >= 0 ? `${50 - (eqGains[index] / 12 * 50)}%` : "50%",
-                    bottom: eqGains[index] < 0 ? `${50 + (eqGains[index] / 12 * 50)}%` : "50%",
-                    opacity: isEqEnabled ? 1 : 0.3
-                  }}
-                />
+                
+                {/* Frequency label */}
+                <span className="text-zinc-500 text-[10px] font-manrope mt-2">{band.label}</span>
               </div>
-              
-              {/* Frequency label */}
-              <span className="text-zinc-500 text-[10px] font-manrope mt-2">{band.label}</span>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
       </div>
       
-      {/* dB scale */}
+      {/* Reset button */}
       <div className="px-4 pb-6">
-        <div className="flex justify-between text-zinc-600 text-[10px] font-manrope">
-          <span>+12 dB</span>
-          <span>0 dB</span>
-          <span>-12 dB</span>
-        </div>
+        <button
+          data-testid="reset-eq"
+          onClick={() => applyPreset("flat")}
+          className="w-full py-3 rounded-xl bg-zinc-900/60 border border-white/10 text-zinc-400 font-manrope text-sm hover:bg-white/5 transition-colors"
+        >
+          Reset to Flat
+        </button>
       </div>
     </div>
   );
