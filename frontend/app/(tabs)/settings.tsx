@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   Switch,
   Alert,
+  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -17,6 +18,13 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import LifetimeBadge from '../../src/components/LifetimeBadge';
 import TrialBadge from '../../src/components/TrialBadge';
+import Animated, {
+  useAnimatedStyle,
+  withRepeat,
+  withSequence,
+  withTiming,
+  useSharedValue,
+} from 'react-native-reanimated';
 
 export default function SettingsScreen() {
   const { colors, theme, setTheme, accentColor, setAccentColor } = useTheme();
@@ -29,6 +37,39 @@ export default function SettingsScreen() {
     lifetimePrice 
   } = useLicense();
   const [isPurchasing, setIsPurchasing] = useState(false);
+
+  // Neon glow animation for purchase button
+  const btnGlow = useSharedValue(0.4);
+  const priceScale = useSharedValue(1);
+
+  useEffect(() => {
+    if (!isLifetimePurchased) {
+      btnGlow.value = withRepeat(
+        withSequence(
+          withTiming(0.9, { duration: 1200 }),
+          withTiming(0.4, { duration: 1200 })
+        ),
+        -1,
+        true
+      );
+      priceScale.value = withRepeat(
+        withSequence(
+          withTiming(1.05, { duration: 2000 }),
+          withTiming(1, { duration: 2000 })
+        ),
+        -1,
+        true
+      );
+    }
+  }, [isLifetimePurchased]);
+
+  const btnGlowStyle = useAnimatedStyle(() => ({
+    opacity: btnGlow.value,
+  }));
+
+  const priceAnimStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: priceScale.value }],
+  }));
 
   const handlePurchase = async () => {
     setIsPurchasing(true);
@@ -115,9 +156,9 @@ export default function SettingsScreen() {
           </View>
         </View>
 
-        {/* License Section */}
+        {/* License Section - Premium Purchase Card */}
         <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>LICENSE</Text>
+          <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>LICENCE</Text>
           
           <View style={[styles.licenseCard, { backgroundColor: NIDALUM_COLORS.surface }]}>
             {isLifetimePurchased ? (
@@ -128,7 +169,7 @@ export default function SettingsScreen() {
                 </View>
                 <View style={styles.licenseInfo}>
                   <Text style={[styles.licenseTitle, { color: '#FFD700' }]}>
-                    Version Lifetime
+                    NIDALUM LIFETIME
                   </Text>
                   <Text style={[styles.licenseSubtitle, { color: colors.textSecondary }]}>
                     Merci pour votre soutien !
@@ -140,8 +181,9 @@ export default function SettingsScreen() {
                 <Ionicons name="checkmark-circle" size={28} color="#FFD700" />
               </View>
             ) : (
-              // Trial View
+              // Trial View - Enhanced Purchase Card
               <>
+                {/* Trial Status */}
                 <View style={styles.licenseContent}>
                   <View style={[styles.licenseIconContainer, { backgroundColor: colors.primary + '20' }]}>
                     <Ionicons name="time" size={32} color={colors.primary} />
@@ -155,30 +197,76 @@ export default function SettingsScreen() {
                     </Text>
                   </View>
                 </View>
-                
-                <TouchableOpacity
-                  style={[
-                    styles.purchaseButton,
-                    {
-                      backgroundColor: colors.primary,
-                      shadowColor: colors.primary,
-                      shadowOffset: { width: 0, height: 0 },
-                      shadowOpacity: 0.5,
-                      shadowRadius: 12,
-                      elevation: 10,
-                    },
-                  ]}
-                  onPress={handlePurchase}
-                  disabled={isPurchasing}
-                >
-                  <Ionicons name="diamond" size={18} color={NIDALUM_COLORS.background} />
-                  <Text style={styles.purchaseButtonText}>
-                    {isPurchasing ? 'Processing...' : `Acheter Lifetime – ${lifetimePrice}`}
+
+                {/* Separator */}
+                <View style={[styles.licenseSeparator, { backgroundColor: NIDALUM_COLORS.border }]} />
+
+                {/* Big Price Display */}
+                <View style={styles.priceSection}>
+                  <Text style={[styles.priceLabel, { color: colors.textSecondary }]}>
+                    ACHAT UNIQUE
                   </Text>
-                </TouchableOpacity>
-                <Text style={[styles.purchaseNote, { color: colors.textSecondary }]}>
-                  Paiement unique • Accès à vie • Sans abonnement
-                </Text>
+                  <Animated.View style={priceAnimStyle}>
+                    <Text style={[styles.priceAmount, { color: colors.primary }]}>
+                      9,99 €
+                    </Text>
+                  </Animated.View>
+                  <Text style={[styles.priceLifetime, { color: NIDALUM_COLORS.secondary }]}>
+                    ACCÈS À VIE
+                  </Text>
+                </View>
+                
+                {/* Big Neon Purchase Button with glow */}
+                <View style={styles.purchaseButtonWrapper}>
+                  <Animated.View
+                    style={[
+                      styles.purchaseButtonGlow,
+                      { backgroundColor: colors.primary },
+                      btnGlowStyle,
+                    ]}
+                  />
+                  <TouchableOpacity
+                    style={[
+                      styles.purchaseButton,
+                      { backgroundColor: colors.primary },
+                    ]}
+                    onPress={handlePurchase}
+                    disabled={isPurchasing}
+                  >
+                    {isPurchasing ? (
+                      <ActivityIndicator color={NIDALUM_COLORS.background} size="small" />
+                    ) : (
+                      <>
+                        <Ionicons name="diamond" size={22} color={NIDALUM_COLORS.background} />
+                        <Text style={styles.purchaseButtonText}>
+                          DÉBLOQUER NIDALUM
+                        </Text>
+                      </>
+                    )}
+                  </TouchableOpacity>
+                </View>
+
+                {/* Purchase Benefits */}
+                <View style={styles.purchaseBenefits}>
+                  <View style={styles.benefitRow}>
+                    <Ionicons name="checkmark-circle" size={16} color={colors.primary} />
+                    <Text style={[styles.benefitText, { color: colors.textSecondary }]}>
+                      Paiement unique — Sans abonnement
+                    </Text>
+                  </View>
+                  <View style={styles.benefitRow}>
+                    <Ionicons name="checkmark-circle" size={16} color={colors.primary} />
+                    <Text style={[styles.benefitText, { color: colors.textSecondary }]}>
+                      Toutes les fonctionnalités IA incluses
+                    </Text>
+                  </View>
+                  <View style={styles.benefitRow}>
+                    <Ionicons name="checkmark-circle" size={16} color={colors.primary} />
+                    <Text style={[styles.benefitText, { color: colors.textSecondary }]}>
+                      Mises à jour gratuites à vie
+                    </Text>
+                  </View>
+                </View>
               </>
             )}
           </View>
@@ -415,15 +503,68 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 14,
-    borderRadius: 24,
-    marginTop: 16,
-    gap: 10,
+    paddingVertical: 18,
+    borderRadius: 28,
+    gap: 12,
   },
   purchaseButtonText: {
-    fontSize: 15,
-    fontWeight: '700',
+    fontSize: 16,
+    fontWeight: '900',
     color: NIDALUM_COLORS.background,
+    letterSpacing: 1.5,
+  },
+  purchaseButtonWrapper: {
+    marginTop: 20,
+    marginHorizontal: 4,
+    position: 'relative',
+  },
+  purchaseButtonGlow: {
+    position: 'absolute',
+    top: -4,
+    left: -4,
+    right: -4,
+    bottom: -4,
+    borderRadius: 32,
+  },
+  licenseSeparator: {
+    height: 1,
+    marginVertical: 16,
+    marginHorizontal: 4,
+  },
+  priceSection: {
+    alignItems: 'center',
+    paddingVertical: 8,
+  },
+  priceLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 2,
+    marginBottom: 6,
+  },
+  priceAmount: {
+    fontSize: 48,
+    fontWeight: '900',
+    letterSpacing: 1,
+  },
+  priceLifetime: {
+    fontSize: 13,
+    fontWeight: '800',
+    letterSpacing: 3,
+    marginTop: 4,
+  },
+  purchaseBenefits: {
+    marginTop: 16,
+    gap: 8,
+    paddingHorizontal: 4,
+  },
+  benefitRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  benefitText: {
+    fontSize: 12,
+    fontWeight: '500',
   },
   purchaseNote: {
     fontSize: 11,

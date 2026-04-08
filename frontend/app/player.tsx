@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -17,6 +17,8 @@ import { LinearGradient } from 'expo-linear-gradient';
 import WaveformSeekbar from '../src/components/WaveformSeekbar';
 import PlayerControls from '../src/components/PlayerControls';
 import NebulaVisualizer from '../src/components/NebulaVisualizer';
+import SleepTimer from '../src/components/SleepTimer';
+import QueueModal from '../src/components/QueueModal';
 import Animated, {
   useAnimatedStyle,
   withRepeat,
@@ -24,7 +26,10 @@ import Animated, {
   useSharedValue,
   withSequence,
   Easing,
+  useAnimatedGestureHandler,
+  runOnJS,
 } from 'react-native-reanimated';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import * as Haptics from 'expo-haptics';
 
 const { width, height } = Dimensions.get('window');
