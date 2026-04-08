@@ -1,9 +1,10 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, Dimensions } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Image, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useTheme, NIDALUM_COLORS } from '../contexts/ThemeContext';
 import { useAudio } from '../contexts/AudioContext';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
   useAnimatedStyle,
   withRepeat,
@@ -13,47 +14,37 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useEffect } from 'react';
 
-const { width } = Dimensions.get('window');
-
 export default function MiniPlayer() {
   const { colors } = useTheme();
   const { currentTrack, isPlaying, togglePlayPause, position, duration, skipNext, isLoading } = useAudio();
   const router = useRouter();
-  
-  const scale = useSharedValue(1);
-  const glowOpacity = useSharedValue(0.3);
+  const insets = useSafeAreaInsets();
+
+  // Calculate tab bar height to position above it
+  const bottomPad = Math.max(insets.bottom, Platform.OS === 'android' ? 20 : 25);
+  const tabBarHeight = Platform.OS === 'ios' ? 85 : 70 + bottomPad;
+
+  const pulse = useSharedValue(1);
+  const glow = useSharedValue(0.3);
 
   useEffect(() => {
     if (isPlaying) {
-      scale.value = withRepeat(
-        withSequence(
-          withTiming(1.05, { duration: 800 }),
-          withTiming(1, { duration: 800 })
-        ),
-        -1,
-        true
+      pulse.value = withRepeat(
+        withSequence(withTiming(1.05, { duration: 800 }), withTiming(1, { duration: 800 })),
+        -1, true
       );
-      glowOpacity.value = withRepeat(
-        withSequence(
-          withTiming(0.6, { duration: 800 }),
-          withTiming(0.3, { duration: 800 })
-        ),
-        -1,
-        true
+      glow.value = withRepeat(
+        withSequence(withTiming(0.6, { duration: 800 }), withTiming(0.3, { duration: 800 })),
+        -1, true
       );
     } else {
-      scale.value = withTiming(1);
-      glowOpacity.value = withTiming(0.3);
+      pulse.value = withTiming(1);
+      glow.value = withTiming(0.2);
     }
   }, [isPlaying]);
 
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.value }],
-  }));
-
-  const glowStyle = useAnimatedStyle(() => ({
-    opacity: glowOpacity.value,
-  }));
+  const pulseStyle = useAnimatedStyle(() => ({ transform: [{ scale: pulse.value }] }));
+  const glowStyle = useAnimatedStyle(() => ({ opacity: glow.value }));
 
   if (!currentTrack) return null;
 
@@ -61,49 +52,31 @@ export default function MiniPlayer() {
 
   return (
     <TouchableOpacity
-      style={[styles.container, { backgroundColor: NIDALUM_COLORS.surface, borderTopColor: NIDALUM_COLORS.border }]}
+      style={[styles.container, { backgroundColor: NIDALUM_COLORS.surface, borderTopColor: NIDALUM_COLORS.border, bottom: tabBarHeight }]}
       activeOpacity={0.95}
       onPress={() => router.push('/player')}
     >
-      {/* Progress Bar */}
-      <View style={[styles.progressContainer, { backgroundColor: NIDALUM_COLORS.surfaceLight }]}>
-        <View
-          style={[
-            styles.progressBar,
-            { 
-              width: `${progress}%`,
-              backgroundColor: colors.primary,
-              shadowColor: colors.primary,
-              shadowOffset: { width: 0, height: 0 },
-              shadowOpacity: 0.8,
-              shadowRadius: 4,
-            },
-          ]}
-        />
+      {/* Progress */}
+      <View style={[styles.progressTrack, { backgroundColor: NIDALUM_COLORS.surfaceLight }]}>
+        <View style={[styles.progressFill, { width: `${progress}%`, backgroundColor: colors.primary }]} />
       </View>
 
       <View style={styles.content}>
-        {/* Artwork */}
-        <View style={styles.artworkContainer}>
-          <Animated.View style={[
-            styles.artworkGlow, 
-            { backgroundColor: colors.primary },
-            glowStyle
-          ]} />
-          <Animated.View style={[
-            styles.artwork, 
-            { backgroundColor: NIDALUM_COLORS.surfaceLight },
-            animatedStyle
-          ]}>
-            <Ionicons
-              name={isPlaying ? 'radio' : 'disc'}
-              size={18}
-              color={colors.primary}
-            />
+        {/* Artwork thumbnail */}
+        <View style={styles.artWrap}>
+          <Animated.View style={[styles.artGlow, { backgroundColor: colors.primary }, glowStyle]} />
+          <Animated.View style={pulseStyle}>
+            {currentTrack.artwork ? (
+              <Image source={{ uri: currentTrack.artwork }} style={styles.artImage} />
+            ) : (
+              <View style={[styles.artFallback, { backgroundColor: NIDALUM_COLORS.surfaceLight }]}>
+                <Ionicons name={isPlaying ? 'radio' : 'disc'} size={18} color={colors.primary} />
+              </View>
+            )}
           </Animated.View>
         </View>
 
-        {/* Track Info */}
+        {/* Info */}
         <View style={styles.info}>
           <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
             {currentTrack.title}
@@ -116,11 +89,8 @@ export default function MiniPlayer() {
         {/* Controls */}
         <View style={styles.controls}>
           <TouchableOpacity
-            style={styles.controlButton}
-            onPress={(e) => {
-              e.stopPropagation();
-              togglePlayPause();
-            }}
+            style={styles.ctrlBtn}
+            onPress={(e) => { e.stopPropagation(); togglePlayPause(); }}
             disabled={isLoading}
           >
             <Ionicons
@@ -130,11 +100,8 @@ export default function MiniPlayer() {
             />
           </TouchableOpacity>
           <TouchableOpacity
-            style={styles.controlButton}
-            onPress={(e) => {
-              e.stopPropagation();
-              skipNext();
-            }}
+            style={styles.ctrlBtn}
+            onPress={(e) => { e.stopPropagation(); skipNext(); }}
           >
             <Ionicons name="play-skip-forward" size={20} color={colors.text} />
           </TouchableOpacity>
@@ -147,58 +114,32 @@ export default function MiniPlayer() {
 const styles = StyleSheet.create({
   container: {
     position: 'absolute',
-    bottom: 70,
     left: 0,
     right: 0,
     borderTopWidth: 1,
   },
-  progressContainer: {
-    height: 3,
-  },
-  progressBar: {
-    height: '100%',
-  },
+  progressTrack: { height: 3 },
+  progressFill: { height: '100%' },
   content: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 16,
     paddingVertical: 10,
   },
-  artworkContainer: {
-    position: 'relative',
-  },
-  artworkGlow: {
+  artWrap: { position: 'relative' },
+  artGlow: {
     position: 'absolute',
-    width: 48,
-    height: 48,
-    borderRadius: 10,
-    top: -2,
-    left: -2,
+    width: 48, height: 48, borderRadius: 10,
+    top: -2, left: -2,
   },
-  artwork: {
-    width: 44,
-    height: 44,
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
+  artImage: { width: 44, height: 44, borderRadius: 8 },
+  artFallback: {
+    width: 44, height: 44, borderRadius: 8,
+    alignItems: 'center', justifyContent: 'center',
   },
-  info: {
-    flex: 1,
-    marginLeft: 12,
-  },
-  title: {
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  artist: {
-    fontSize: 12,
-    marginTop: 2,
-  },
-  controls: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  controlButton: {
-    padding: 8,
-  },
+  info: { flex: 1, marginLeft: 12 },
+  title: { fontSize: 14, fontWeight: '700' },
+  artist: { fontSize: 12, marginTop: 2 },
+  controls: { flexDirection: 'row', alignItems: 'center' },
+  ctrlBtn: { padding: 8 },
 });
