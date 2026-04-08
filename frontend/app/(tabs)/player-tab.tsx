@@ -16,6 +16,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import PlayerControls from '../../src/components/PlayerControls';
 import WaveformSeekbar from '../../src/components/WaveformSeekbar';
 import NebulaVisualizer from '../../src/components/NebulaVisualizer';
+import AlbumArtwork from '../../src/components/AlbumArtwork';
 import Animated, {
   useAnimatedStyle,
   withRepeat,
@@ -27,7 +28,7 @@ import Animated, {
 import { useEffect } from 'react';
 
 const { width, height } = Dimensions.get('window');
-const ARTWORK_SIZE = width * 0.75;
+const ARTWORK_SIZE = width * 0.7;
 
 export default function PlayerTabScreen() {
   const { colors } = useTheme();
@@ -156,18 +157,18 @@ export default function PlayerTabScreen() {
       <NebulaVisualizer isPlaying={isPlaying} color={colors.primary} />
 
       <SafeAreaView style={styles.safeArea}>
-        {/* Top Bar */}
+        {/* Top Bar - NIDALUM Branding */}
         <View style={styles.topBar}>
-          <View style={styles.nowPlayingBadge}>
-            <Ionicons name="disc" size={14} color={colors.primary} />
-            <Text style={[styles.nowPlayingText, { color: colors.primary }]}>NOW PLAYING</Text>
+          <View style={styles.topBarLeft}>
+            <Text style={[styles.brandName, { color: colors.primary }]}>NIDALUM</Text>
+            <View style={styles.nowPlayingBadge}>
+              <Ionicons name="disc" size={10} color={NIDALUM_COLORS.secondary} />
+              <Text style={[styles.nowPlayingText, { color: NIDALUM_COLORS.secondary }]}>NOW PLAYING</Text>
+            </View>
           </View>
           <View style={styles.topBarRight}>
             <TouchableOpacity style={styles.topBarButton}>
               <Ionicons name="sparkles" size={22} color={NIDALUM_COLORS.secondary} />
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.topBarButton}>
-              <Ionicons name="cast" size={22} color={colors.textSecondary} />
             </TouchableOpacity>
             <TouchableOpacity style={styles.topBarButton}>
               <Ionicons name="timer-outline" size={22} color={colors.textSecondary} />
@@ -175,22 +176,18 @@ export default function PlayerTabScreen() {
           </View>
         </View>
 
-        {/* Artwork with Glow */}
+        {/* Album Artwork */}
         <View style={styles.artworkContainer}>
           <Animated.View style={[styles.artworkGlow, { backgroundColor: colors.primary }, glowStyle]} />
-          <Animated.View
-            style={[
-              styles.artwork,
-              { backgroundColor: NIDALUM_COLORS.surface },
-              artworkStyle,
-            ]}
-          >
-            <LinearGradient
-              colors={[colors.primary + '40', NIDALUM_COLORS.secondary + '20', NIDALUM_COLORS.surface]}
-              style={styles.artworkGradient}
-            >
-              <Ionicons name="musical-note" size={80} color={colors.primary} />
-            </LinearGradient>
+          <Animated.View style={[styles.artworkWrapper, artworkStyle]}>
+            <AlbumArtwork
+              size={ARTWORK_SIZE}
+              title={currentTrack.title}
+              artist={currentTrack.artist}
+              genre={currentTrack.genre}
+              mood={currentTrack.mood}
+              primaryColor={colors.primary}
+            />
           </Animated.View>
         </View>
 
@@ -296,15 +293,24 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 20,
     paddingTop: 8,
-    paddingBottom: 16,
+    paddingBottom: 12,
+  },
+  topBarLeft: {
+    flexDirection: 'column',
+    gap: 2,
+  },
+  brandName: {
+    fontSize: 24,
+    fontWeight: '900',
+    letterSpacing: 4,
   },
   nowPlayingBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 4,
   },
   nowPlayingText: {
-    fontSize: 11,
+    fontSize: 9,
     fontWeight: '800',
     letterSpacing: 2,
   },
@@ -328,17 +334,9 @@ const styles = StyleSheet.create({
     borderRadius: (ARTWORK_SIZE + 40) / 2,
     opacity: 0.3,
   },
-  artwork: {
-    width: ARTWORK_SIZE,
-    height: ARTWORK_SIZE,
-    borderRadius: 24,
+  artworkWrapper: {
+    borderRadius: ARTWORK_SIZE * 0.08,
     overflow: 'hidden',
-  },
-  artworkGradient: {
-    width: '100%',
-    height: '100%',
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   trackInfo: {
     alignItems: 'center',

@@ -17,6 +17,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import WaveformSeekbar from '../src/components/WaveformSeekbar';
 import PlayerControls from '../src/components/PlayerControls';
 import NebulaVisualizer from '../src/components/NebulaVisualizer';
+import AlbumArtwork from '../src/components/AlbumArtwork';
 import SleepTimer from '../src/components/SleepTimer';
 import QueueModal from '../src/components/QueueModal';
 import Animated, {
@@ -159,8 +160,11 @@ export default function PlayerScreen() {
             <Ionicons name="chevron-down" size={28} color={colors.text} />
           </TouchableOpacity>
           <View style={styles.headerCenter}>
-            <Ionicons name="disc" size={12} color={colors.primary} />
-            <Text style={[styles.headerTitle, { color: colors.primary }]}>NOW PLAYING</Text>
+            <Text style={[styles.brandName, { color: colors.primary }]}>NIDALUM</Text>
+            <View style={styles.nowPlayingRow}>
+              <Ionicons name="disc" size={10} color={NIDALUM_COLORS.secondary} />
+              <Text style={[styles.headerTitle, { color: NIDALUM_COLORS.secondary }]}>NOW PLAYING</Text>
+            </View>
           </View>
           <View style={styles.headerRight}>
             <TouchableOpacity style={styles.headerButton}>
@@ -176,7 +180,7 @@ export default function PlayerScreen() {
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.scrollContent}
         >
-          {/* Artwork with Glow */}
+          {/* Album Artwork */}
           <View style={styles.artworkContainer}>
             <Animated.View 
               style={[
@@ -185,19 +189,15 @@ export default function PlayerScreen() {
                 glowStyle
               ]} 
             />
-            <Animated.View
-              style={[
-                styles.artwork,
-                { backgroundColor: NIDALUM_COLORS.surface },
-                artworkStyle,
-              ]}
-            >
-              <LinearGradient
-                colors={[colors.primary + '50', NIDALUM_COLORS.secondary + '30', NIDALUM_COLORS.surface]}
-                style={styles.artworkGradient}
-              >
-                <Ionicons name="musical-note" size={70} color={colors.primary} />
-              </LinearGradient>
+            <Animated.View style={[styles.artworkWrapper, artworkStyle]}>
+              <AlbumArtwork
+                size={ARTWORK_SIZE}
+                title={currentTrack.title}
+                artist={currentTrack.artist}
+                genre={currentTrack.genre}
+                mood={currentTrack.mood}
+                primaryColor={colors.primary}
+              />
             </Animated.View>
           </View>
 
@@ -364,12 +364,21 @@ const styles = StyleSheet.create({
     padding: 4,
   },
   headerCenter: {
+    alignItems: 'center',
+    gap: 2,
+  },
+  brandName: {
+    fontSize: 20,
+    fontWeight: '900',
+    letterSpacing: 4,
+  },
+  nowPlayingRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 4,
   },
   headerTitle: {
-    fontSize: 11,
+    fontSize: 9,
     fontWeight: '800',
     letterSpacing: 2,
   },
@@ -392,17 +401,9 @@ const styles = StyleSheet.create({
     height: ARTWORK_SIZE + 50,
     borderRadius: (ARTWORK_SIZE + 50) / 2,
   },
-  artwork: {
-    width: ARTWORK_SIZE,
-    height: ARTWORK_SIZE,
-    borderRadius: 20,
+  artworkWrapper: {
+    borderRadius: ARTWORK_SIZE * 0.08,
     overflow: 'hidden',
-  },
-  artworkGradient: {
-    width: '100%',
-    height: '100%',
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   trackInfo: {
     alignItems: 'center',
