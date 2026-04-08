@@ -163,7 +163,7 @@ export default function LibraryScreen() {
             <Image source={{ uri: item.artwork }} style={styles.trackArtImage} />
           ) : (
             <View style={[styles.trackArtFallback, { backgroundColor: isLocal ? NIDALUM_COLORS.primary + '20' : NIDALUM_COLORS.secondary + '20' }]}>
-              <Ionicons name={isLocal ? 'folder' : 'musical-note'} size={22} color={isLocal ? NIDALUM_COLORS.primary : NIDALUM_COLORS.secondary} />
+              <Ionicons name="musical-note" size={22} color={isLocal ? NIDALUM_COLORS.primary : NIDALUM_COLORS.secondary} />
             </View>
           )}
           {isActive && (
@@ -207,13 +207,9 @@ export default function LibraryScreen() {
           </View>
         </View>
 
-        {isLocal ? (
-          <TouchableOpacity onPress={() => removeLocalTrack(item.id)} style={styles.removeBtn}>
-            <Ionicons name="close-circle" size={20} color="#FF4444" />
-          </TouchableOpacity>
-        ) : (
+        <TouchableOpacity style={styles.moreBtn}>
           <Ionicons name="ellipsis-vertical" size={18} color={colors.textSecondary} />
-        )}
+        </TouchableOpacity>
       </TouchableOpacity>
     );
   };
@@ -374,7 +370,7 @@ const styles = StyleSheet.create({
   filterPill: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, borderWidth: 1 },
   filterText: { fontSize: 12, fontWeight: '700' },
 
-  browseSection: { paddingHorizontal: 20, marginBottom: 12 },
+  browseSection: { paddingHorizontal: 20, marginBottom: 16, marginTop: 4 },
   browseBtn: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
     paddingVertical: 14, borderRadius: 16, gap: 10,
@@ -386,7 +382,7 @@ const styles = StyleSheet.create({
 
   trackCard: {
     flexDirection: 'row', alignItems: 'center',
-    borderRadius: 16, padding: 12, marginBottom: 8, gap: 12,
+    borderRadius: 16, padding: 14, marginBottom: 10, gap: 12,
   },
   trackArt: { width: 56, height: 56, borderRadius: 12, overflow: 'hidden', position: 'relative' },
   trackArtImage: { width: 56, height: 56 },
@@ -406,6 +402,7 @@ const styles = StyleSheet.create({
   genreText: { fontSize: 10, fontWeight: '700', letterSpacing: 0.5 },
   trackDuration: { fontSize: 11 },
   removeBtn: { padding: 8 },
+  moreBtn: { padding: 8 },
 
   emptyState: { alignItems: 'center', paddingTop: 60, gap: 8, paddingHorizontal: 32 },
   emptyText: { fontSize: 18, fontWeight: '700' },
