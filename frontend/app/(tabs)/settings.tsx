@@ -208,7 +208,7 @@ export default function SettingsScreen() {
                   </Text>
                   <Animated.View style={priceAnimStyle}>
                     <Text style={[styles.priceAmount, { color: colors.primary }]}>
-                      9,99 €
+                      6,99 €
                     </Text>
                   </Animated.View>
                   <Text style={[styles.priceLifetime, { color: NIDALUM_COLORS.secondary }]}>

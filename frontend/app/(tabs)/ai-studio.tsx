@@ -8,12 +8,21 @@ import {
   TextInput,
   ActivityIndicator,
   Alert,
+  Switch,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme, NIDALUM_COLORS } from '../../src/contexts/ThemeContext';
 import { LinearGradient } from 'expo-linear-gradient';
 import { api } from '../../src/services/api';
+import Animated, {
+  useAnimatedStyle,
+  withRepeat,
+  withSequence,
+  withTiming,
+  useSharedValue,
+} from 'react-native-reanimated';
+import { useEffect } from 'react';
 
 const MOOD_OPTIONS = [
   { id: 'happy', label: 'Happy', icon: 'sunny', color: '#FFB800' },
@@ -24,34 +33,43 @@ const MOOD_OPTIONS = [
   { id: 'melancholy', label: 'Melancholy', icon: 'rainy', color: '#8B5CF6' },
 ];
 
-const AI_FEATURES = [
+// The 4 real AI roles — no music generation
+const AI_CAPABILITIES = [
   {
-    id: 'smart-playlist',
-    title: 'Smart Playlist Generator',
-    description: 'AI creates playlists from natural language prompts',
+    id: 'adaptive-dsp',
+    title: 'IA Adaptive DSP',
+    subtitle: 'Ajustement sonore en temps réel',
+    description: "Analyse le morceau en cours et votre casque/enceinte pour ajuster automatiquement l'EQ, les basses et les aigus toutes les 3 secondes.",
+    icon: 'pulse',
+    color: NIDALUM_COLORS.primary,
+    status: 'active',
+  },
+  {
+    id: 'smart-playlists',
+    title: 'Playlists Intelligentes',
+    subtitle: 'Créées depuis votre bibliothèque',
+    description: "L'IA analyse vos morceaux, détecte les moods, tempos et genres pour créer des playlists parfaites à partir de votre propre musique.",
     icon: 'list',
     color: NIDALUM_COLORS.secondary,
+    status: 'active',
   },
   {
-    id: 'mood-match',
-    title: 'Real-time Mood Match',
-    description: 'Automatically adjust EQ based on song analysis',
-    icon: 'analytics',
-    color: NIDALUM_COLORS.primary,
-  },
-  {
-    id: 'auto-tag',
-    title: 'Auto-Tagging',
-    description: 'Fill missing metadata with AI detection',
-    icon: 'pricetag',
+    id: 'cover-ai',
+    title: 'Covers IA',
+    subtitle: 'Génération et amélioration',
+    description: "Génère ou améliore automatiquement les pochettes d'albums manquantes grâce à l'analyse du genre et de l'ambiance du morceau.",
+    icon: 'image',
     color: '#FFB800',
+    status: 'active',
   },
   {
-    id: 'clean-audio',
-    title: 'AI Ultra-Clean',
-    description: 'Remove artifacts from old MP3 files',
-    icon: 'sparkles',
+    id: 'voice-control',
+    title: 'Commande Vocale',
+    subtitle: 'Contrôlez NIDALUM par la voix',
+    description: '"Augmente les basses", "Playlist chill", "Piste suivante" — parlez, NIDALUM exécute.',
+    icon: 'mic',
     color: '#00AAFF',
+    status: 'coming',
   },
 ];
 
@@ -61,30 +79,54 @@ export default function AIStudioScreen() {
   const [promptText, setPromptText] = useState('');
   const [loading, setLoading] = useState(false);
   const [recommendations, setRecommendations] = useState<any>(null);
+  const [adaptiveDspEnabled, setAdaptiveDspEnabled] = useState(true);
+  const [expandedFeature, setExpandedFeature] = useState<string | null>(null);
 
-  const generateFromPrompt = async () => {
-    if (!promptText.trim()) {
-      Alert.alert('Enter a prompt', 'Describe the kind of music you want');
+  // Pulsing glow for active DSP
+  const dspPulse = useSharedValue(0.3);
+
+  useEffect(() => {
+    if (adaptiveDspEnabled) {
+      dspPulse.value = withRepeat(
+        withSequence(
+          withTiming(0.8, { duration: 1000 }),
+          withTiming(0.3, { duration: 1000 })
+        ),
+        -1,
+        true
+      );
+    } else {
+      dspPulse.value = withTiming(0);
+    }
+  }, [adaptiveDspEnabled]);
+
+  const dspGlowStyle = useAnimatedStyle(() => ({
+    opacity: dspPulse.value,
+  }));
+
+  const generateSmartPlaylist = async () => {
+    if (!promptText.trim() && !selectedMood) {
+      Alert.alert('Décrivez votre envie', 'Choisissez un mood ou décrivez ce que vous voulez écouter');
       return;
     }
-    
+
     setLoading(true);
     try {
       const result = await api.getAIRecommendations({
         user_id: 'default_user',
         mood: selectedMood || undefined,
-        activity: promptText,
+        activity: promptText || undefined,
         num_tracks: 10,
       });
       setRecommendations(result);
     } catch (error) {
       console.error('Error:', error);
-      Alert.alert('Error', 'Failed to generate recommendations');
+      Alert.alert('Erreur', 'Impossible de générer la playlist');
     }
     setLoading(false);
   };
 
-  const createSmartPlaylist = async () => {
+  const savePlaylist = async () => {
     setLoading(true);
     try {
       const result = await api.createSmartPlaylist({
@@ -93,18 +135,17 @@ export default function AIStudioScreen() {
         activity: promptText || undefined,
         num_tracks: 20,
       });
-      Alert.alert('Success!', `Created playlist: "${result.playlist.name}"`);
+      Alert.alert('Playlist créée !', `"${result.playlist.name}" ajoutée à votre bibliothèque`);
     } catch (error) {
-      Alert.alert('Error', 'Failed to create smart playlist');
+      Alert.alert('Erreur', 'Impossible de sauvegarder la playlist');
     }
     setLoading(false);
   };
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: NIDALUM_COLORS.background }]}>
-      {/* Gradient Background */}
       <LinearGradient
-        colors={[NIDALUM_COLORS.secondary + '30', colors.primary + '10', 'transparent']}
+        colors={[NIDALUM_COLORS.secondary + '25', colors.primary + '10', 'transparent']}
         style={styles.gradient}
       />
 
@@ -114,54 +155,96 @@ export default function AIStudioScreen() {
           <View style={[styles.headerIcon, { backgroundColor: NIDALUM_COLORS.secondary + '20' }]}>
             <Ionicons name="sparkles" size={32} color={NIDALUM_COLORS.secondary} />
           </View>
+          <Text style={[styles.brandName, { color: colors.primary }]}>NIDALUM</Text>
           <Text style={[styles.title, { color: colors.text }]}>IA Studio</Text>
           <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-            Powered by Neural Audio Analysis
+            L'IA ne génère pas de musique.{'\n'}Elle optimise votre expérience audio.
           </Text>
         </View>
 
-        {/* Semantic Search */}
+        {/* AI Capabilities — The 4 Roles */}
         <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>SEMANTIC SEARCH</Text>
-          <View style={[styles.promptContainer, { backgroundColor: NIDALUM_COLORS.surface, borderColor: NIDALUM_COLORS.secondary + '30' }]}>
-            <TextInput
-              style={[styles.promptInput, { color: colors.text }]}
-              placeholder='Ex: "Chill music with female vocals for studying"'
-              placeholderTextColor={colors.textSecondary}
-              value={promptText}
-              onChangeText={setPromptText}
-              multiline
-            />
-            <TouchableOpacity
-              style={[
-                styles.generateButton,
-                { 
-                  backgroundColor: NIDALUM_COLORS.secondary,
-                  shadowColor: NIDALUM_COLORS.secondary,
-                  shadowOffset: { width: 0, height: 0 },
-                  shadowOpacity: 0.5,
-                  shadowRadius: 12,
-                  elevation: 10,
-                },
-              ]}
-              onPress={generateFromPrompt}
-              disabled={loading}
-            >
-              {loading ? (
-                <ActivityIndicator color={NIDALUM_COLORS.background} />
-              ) : (
-                <>
-                  <Ionicons name="sparkles" size={18} color={NIDALUM_COLORS.background} />
-                  <Text style={styles.generateButtonText}>Generate</Text>
-                </>
-              )}
-            </TouchableOpacity>
-          </View>
+          <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>
+            CE QUE FAIT L'IA
+          </Text>
+
+          {AI_CAPABILITIES.map((cap) => {
+            const isExpanded = expandedFeature === cap.id;
+            const isAdaptiveDsp = cap.id === 'adaptive-dsp';
+
+            return (
+              <TouchableOpacity
+                key={cap.id}
+                style={[styles.capCard, { backgroundColor: NIDALUM_COLORS.surface }]}
+                onPress={() => setExpandedFeature(isExpanded ? null : cap.id)}
+                activeOpacity={0.7}
+              >
+                {/* Glow for active DSP */}
+                {isAdaptiveDsp && adaptiveDspEnabled && (
+                  <Animated.View
+                    style={[
+                      styles.capCardGlow,
+                      { backgroundColor: cap.color },
+                      dspGlowStyle,
+                    ]}
+                  />
+                )}
+
+                <View style={styles.capCardHeader}>
+                  <View style={[styles.capIcon, { backgroundColor: cap.color + '20' }]}>
+                    <Ionicons name={cap.icon as any} size={24} color={cap.color} />
+                  </View>
+                  <View style={styles.capInfo}>
+                    <View style={styles.capTitleRow}>
+                      <Text style={[styles.capTitle, { color: colors.text }]}>{cap.title}</Text>
+                      {cap.status === 'coming' && (
+                        <View style={[styles.comingSoonBadge, { backgroundColor: cap.color + '20' }]}>
+                          <Text style={[styles.comingSoonText, { color: cap.color }]}>BIENTÔT</Text>
+                        </View>
+                      )}
+                    </View>
+                    <Text style={[styles.capSubtitle, { color: colors.textSecondary }]}>
+                      {cap.subtitle}
+                    </Text>
+                  </View>
+
+                  {/* Toggle for Adaptive DSP */}
+                  {isAdaptiveDsp ? (
+                    <Switch
+                      value={adaptiveDspEnabled}
+                      onValueChange={setAdaptiveDspEnabled}
+                      trackColor={{ false: NIDALUM_COLORS.border, true: cap.color }}
+                      thumbColor="#FFF"
+                    />
+                  ) : (
+                    <Ionicons
+                      name={isExpanded ? 'chevron-up' : 'chevron-down'}
+                      size={20}
+                      color={colors.textSecondary}
+                    />
+                  )}
+                </View>
+
+                {/* Expanded description */}
+                {isExpanded && (
+                  <View style={[styles.capExpanded, { borderTopColor: NIDALUM_COLORS.border }]}>
+                    <Text style={[styles.capDescription, { color: colors.textSecondary }]}>
+                      {cap.description}
+                    </Text>
+                  </View>
+                )}
+              </TouchableOpacity>
+            );
+          })}
         </View>
 
-        {/* Mood Selection */}
+        {/* Smart Playlist Generator */}
         <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>MOOD FILTER</Text>
+          <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>
+            CRÉER UNE PLAYLIST INTELLIGENTE
+          </Text>
+
+          {/* Mood Grid */}
           <View style={styles.moodGrid}>
             {MOOD_OPTIONS.map((mood) => (
               <TouchableOpacity
@@ -172,18 +255,13 @@ export default function AIStudioScreen() {
                     backgroundColor: selectedMood === mood.id ? mood.color : NIDALUM_COLORS.surface,
                     borderColor: mood.color,
                     borderWidth: selectedMood === mood.id ? 0 : 1,
-                    shadowColor: selectedMood === mood.id ? mood.color : 'transparent',
-                    shadowOffset: { width: 0, height: 0 },
-                    shadowOpacity: selectedMood === mood.id ? 0.5 : 0,
-                    shadowRadius: 10,
-                    elevation: selectedMood === mood.id ? 8 : 0,
                   },
                 ]}
                 onPress={() => setSelectedMood(selectedMood === mood.id ? null : mood.id)}
               >
                 <Ionicons
                   name={mood.icon as any}
-                  size={22}
+                  size={20}
                   color={selectedMood === mood.id ? NIDALUM_COLORS.background : mood.color}
                 />
                 <Text
@@ -197,29 +275,34 @@ export default function AIStudioScreen() {
               </TouchableOpacity>
             ))}
           </View>
-        </View>
 
-        {/* AI Features */}
-        <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>AI FEATURES</Text>
-          <View style={styles.featuresContainer}>
-            {AI_FEATURES.map((feature) => (
-              <TouchableOpacity
-                key={feature.id}
-                style={[styles.featureCard, { backgroundColor: NIDALUM_COLORS.surface }]}
-              >
-                <View style={[styles.featureIcon, { backgroundColor: feature.color + '20' }]}>
-                  <Ionicons name={feature.icon as any} size={22} color={feature.color} />
-                </View>
-                <View style={styles.featureInfo}>
-                  <Text style={[styles.featureTitle, { color: colors.text }]}>{feature.title}</Text>
-                  <Text style={[styles.featureDesc, { color: colors.textSecondary }]}>
-                    {feature.description}
-                  </Text>
-                </View>
-                <Ionicons name="chevron-forward" size={20} color={colors.textSecondary} />
-              </TouchableOpacity>
-            ))}
+          {/* Prompt Input */}
+          <View style={[styles.promptContainer, { backgroundColor: NIDALUM_COLORS.surface, borderColor: NIDALUM_COLORS.secondary + '30' }]}>
+            <TextInput
+              style={[styles.promptInput, { color: colors.text }]}
+              placeholder='"Musique chill avec voix féminines pour étudier"'
+              placeholderTextColor={colors.textSecondary}
+              value={promptText}
+              onChangeText={setPromptText}
+              multiline
+            />
+            <TouchableOpacity
+              style={[
+                styles.generateButton,
+                { backgroundColor: NIDALUM_COLORS.secondary },
+              ]}
+              onPress={generateSmartPlaylist}
+              disabled={loading}
+            >
+              {loading ? (
+                <ActivityIndicator color={NIDALUM_COLORS.background} />
+              ) : (
+                <>
+                  <Ionicons name="sparkles" size={18} color={NIDALUM_COLORS.background} />
+                  <Text style={styles.generateButtonText}>Générer la Playlist</Text>
+                </>
+              )}
+            </TouchableOpacity>
           </View>
         </View>
 
@@ -228,23 +311,23 @@ export default function AIStudioScreen() {
           <View style={styles.section}>
             <View style={styles.resultsHeader}>
               <Text style={[styles.sectionTitle, { color: NIDALUM_COLORS.secondary }]}>
-                AI RECOMMENDATIONS
+                RÉSULTAT IA
               </Text>
               <TouchableOpacity
                 style={[styles.savePlaylistButton, { backgroundColor: colors.primary }]}
-                onPress={createSmartPlaylist}
+                onPress={savePlaylist}
               >
                 <Ionicons name="add" size={16} color={NIDALUM_COLORS.background} />
-                <Text style={styles.savePlaylistText}>Save Playlist</Text>
+                <Text style={styles.savePlaylistText}>Sauvegarder</Text>
               </TouchableOpacity>
             </View>
-            
+
             {recommendations.playlist_name && (
               <Text style={[styles.playlistName, { color: colors.text }]}>
                 "{recommendations.playlist_name}"
               </Text>
             )}
-            
+
             {recommendations.description && (
               <Text style={[styles.playlistDesc, { color: colors.textSecondary }]}>
                 {recommendations.description}
@@ -274,7 +357,7 @@ export default function AIStudioScreen() {
           </View>
         )}
 
-        <View style={{ height: 150 }} />
+        <View style={{ height: 120 }} />
       </ScrollView>
     </SafeAreaView>
   );
@@ -293,16 +376,22 @@ const styles = StyleSheet.create({
   },
   header: {
     alignItems: 'center',
-    paddingTop: 20,
-    paddingBottom: 30,
+    paddingTop: 16,
+    paddingBottom: 24,
   },
   headerIcon: {
-    width: 64,
-    height: 64,
-    borderRadius: 20,
+    width: 56,
+    height: 56,
+    borderRadius: 18,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 16,
+    marginBottom: 12,
+  },
+  brandName: {
+    fontSize: 14,
+    fontWeight: '900',
+    letterSpacing: 4,
+    marginBottom: 4,
   },
   title: {
     fontSize: 28,
@@ -310,7 +399,9 @@ const styles = StyleSheet.create({
   },
   subtitle: {
     fontSize: 13,
-    marginTop: 4,
+    marginTop: 6,
+    textAlign: 'center',
+    lineHeight: 18,
   },
   section: {
     paddingHorizontal: 20,
@@ -322,14 +413,98 @@ const styles = StyleSheet.create({
     letterSpacing: 1.5,
     marginBottom: 14,
   },
+  // AI Capability Cards
+  capCard: {
+    borderRadius: 16,
+    marginBottom: 10,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  capCardGlow: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderRadius: 16,
+  },
+  capCardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 16,
+  },
+  capIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  capInfo: {
+    flex: 1,
+    marginLeft: 14,
+  },
+  capTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  capTitle: {
+    fontSize: 15,
+    fontWeight: '800',
+  },
+  comingSoonBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  comingSoonText: {
+    fontSize: 9,
+    fontWeight: '800',
+    letterSpacing: 1,
+  },
+  capSubtitle: {
+    fontSize: 12,
+    marginTop: 2,
+  },
+  capExpanded: {
+    paddingHorizontal: 16,
+    paddingBottom: 16,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    marginHorizontal: 16,
+  },
+  capDescription: {
+    fontSize: 13,
+    lineHeight: 19,
+  },
+  // Mood Grid
+  moodGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+    marginBottom: 16,
+  },
+  moodCard: {
+    width: '31%',
+    paddingVertical: 14,
+    borderRadius: 14,
+    alignItems: 'center',
+    gap: 6,
+  },
+  moodLabel: {
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  // Prompt
   promptContainer: {
     borderRadius: 16,
     padding: 16,
     borderWidth: 1,
   },
   promptInput: {
-    fontSize: 15,
-    minHeight: 60,
+    fontSize: 14,
+    minHeight: 50,
     textAlignVertical: 'top',
   },
   generateButton: {
@@ -337,59 +512,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 14,
-    borderRadius: 12,
+    borderRadius: 14,
     marginTop: 12,
     gap: 8,
   },
   generateButtonText: {
     color: NIDALUM_COLORS.background,
     fontSize: 15,
-    fontWeight: '700',
+    fontWeight: '800',
   },
-  moodGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-  },
-  moodCard: {
-    width: '31%',
-    paddingVertical: 16,
-    borderRadius: 14,
-    alignItems: 'center',
-    gap: 8,
-  },
-  moodLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  featuresContainer: {
-    gap: 10,
-  },
-  featureCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 14,
-    borderRadius: 14,
-  },
-  featureIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  featureInfo: {
-    flex: 1,
-    marginLeft: 12,
-  },
-  featureTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  featureDesc: {
-    fontSize: 12,
-    marginTop: 2,
-  },
+  // Results
   resultsHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',

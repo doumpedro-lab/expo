@@ -2,7 +2,7 @@ import React, { createContext, useContext, useState, useEffect, ReactNode } from
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const TRIAL_DAYS = 30;
-const LIFETIME_PRICE = '9,99 €';
+const LIFETIME_PRICE = '6,99 €';
 const STORAGE_KEY_TRIAL_START = 'nidalum_trial_start';
 const STORAGE_KEY_LIFETIME = 'nidalum_lifetime_purchased';
 
