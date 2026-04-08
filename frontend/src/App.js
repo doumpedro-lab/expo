@@ -139,7 +139,7 @@ const MiniPlayer = ({ onExpand }) => {
   return (
     <div 
       data-testid="mini-player"
-      className="fixed bottom-[72px] left-0 w-full z-40 px-3"
+      className="fixed bottom-[88px] left-0 w-full z-40 px-3"
     >
       <div 
         className="backdrop-blur-2xl bg-zinc-900/80 border border-white/10 rounded-2xl p-3 shadow-[0_8px_32px_rgba(0,0,0,0.4)] cursor-pointer"
@@ -426,7 +426,7 @@ const TrackItem = ({ track, index, onPlay }) => {
 // Home Screen
 const HomeScreen = ({ tracks, playlists, onPlayTrack }) => {
   return (
-    <div className="pb-[160px]">
+    <div className="pb-[180px]">
       <h1 className="text-zinc-50 text-3xl font-outfit font-bold tracking-tight mb-6">
         Welcome Back
       </h1>
@@ -512,7 +512,7 @@ const SearchScreen = ({ onPlayTrack }) => {
   };
   
   return (
-    <div className="pb-[160px]">
+    <div className="pb-[180px]">
       <h1 className="text-zinc-50 text-3xl font-outfit font-bold tracking-tight mb-6">
         Search
       </h1>
@@ -572,7 +572,7 @@ const LibraryScreen = ({ tracks, onPlayTrack }) => {
   const displayTracks = activeTab === "favorites" ? favorites : tracks;
   
   return (
-    <div className="pb-[160px]">
+    <div className="pb-[180px]">
       <h1 className="text-zinc-50 text-3xl font-outfit font-bold tracking-tight mb-6">
         Library
       </h1>
@@ -663,7 +663,7 @@ const AIPlaylistScreen = ({ onPlayTrack }) => {
   };
   
   return (
-    <div className="pb-[160px]">
+    <div className="pb-[180px]">
       <div className="flex items-center gap-3 mb-6">
         <div className="w-10 h-10 rounded-full bg-gradient-to-br from-emerald-500 to-emerald-700 flex items-center justify-center">
           <Sparkle weight="fill" size={20} className="text-zinc-950" />
@@ -719,8 +719,8 @@ const AIPlaylistScreen = ({ onPlayTrack }) => {
                   data-testid={`mood-${m.toLowerCase()}`}
                   className={`px-4 py-2 rounded-full text-sm font-manrope transition-all ${
                     mood === m 
-                      ? "bg-emerald-500 text-zinc-950" 
-                      : "bg-zinc-900/60 border border-white/10 text-zinc-400 hover:text-zinc-50"
+                      ? "bg-emerald-500 text-zinc-950 font-medium" 
+                      : "bg-zinc-900/60 border border-white/10 text-zinc-400 hover:text-zinc-50 hover:bg-white/5"
                   }`}
                 >
                   {m}
@@ -806,9 +806,13 @@ const BottomNav = ({ activeTab, onTabChange }) => {
   return (
     <nav 
       data-testid="bottom-navigation"
-      className="fixed bottom-0 left-0 w-full z-[100] backdrop-blur-2xl bg-zinc-950/90 border-t border-white/10"
+      className="fixed left-0 w-full z-[100] backdrop-blur-2xl bg-zinc-950/95 border-t border-white/10"
+      style={{ 
+        bottom: 'max(env(safe-area-inset-bottom, 16px), 16px)',
+        paddingBottom: '16px'
+      }}
     >
-      <div className="flex items-center justify-around py-3 pb-[max(env(safe-area-inset-bottom,12px),12px)]">
+      <div className="flex items-center justify-around py-3">
         {tabs.map(({ id, icon: Icon, label }) => (
           <button
             key={id}

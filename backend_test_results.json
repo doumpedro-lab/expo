@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-04-08T04:45:44.048935",
+  "timestamp": "2026-04-08T04:50:33.241972",
   "summary": {
     "tests_run": 13,
     "tests_passed": 13,
@@ -50,8 +50,8 @@
       "expected_status": 200,
       "actual_status": 200,
       "success": true,
-      "response_size": 913,
-      "response_count": 3
+      "response_size": 1732,
+      "response_count": 5
     },
     {
       "test_name": "Get Playlist playlist-1",
@@ -70,7 +70,7 @@
       "expected_status": 200,
       "actual_status": 200,
       "success": true,
-      "response_size": 20
+      "response_size": 21
     },
     {
       "test_name": "Add to Favorites",
@@ -79,7 +79,7 @@
       "expected_status": 200,
       "actual_status": 200,
       "success": true,
-      "response_size": 53
+      "response_size": 51
     },
     {
       "test_name": "Get All Favorites",
@@ -88,8 +88,8 @@
       "expected_status": 200,
       "actual_status": 200,
       "success": true,
-      "response_size": 671,
-      "tracks_count": 1
+      "response_size": 1292,
+      "tracks_count": 2
     },
     {
       "test_name": "Remove from Favorites",
@@ -126,7 +126,7 @@
       "expected_status": 200,
       "actual_status": 200,
       "success": true,
-      "response_size": 2569,
+      "response_size": 2558,
       "tracks_count": 4
     }
   ]
