@@ -1,0 +1,116 @@
+{
+  "theme_and_archetype": {
+    "theme": "dark",
+    "archetype": "Archetype 5 (Jewel & Luxury)",
+    "description": "Premium, cinematic, and moody. Deep dark backgrounds to make album art pop, utilizing 'Optical Clarity' glassmorphism for sticky players and navigation."
+  },
+  "typography": {
+    "fonts": [
+      {
+        "name": "Outfit",
+        "type": "heading",
+        "usage": "H1, H2, H3, bold numbers, primary feature titles. Must be imported from Google Fonts."
+      },
+      {
+        "name": "Manrope",
+        "type": "body",
+        "usage": "Track names, artist names, paragraphs, small UI labels. Must be imported from Google Fonts."
+      }
+    ],
+    "rules": [
+      "Headings over 32px MUST use tracking-tight or tracking-tighter.",
+      "Overlines/Labels (like 'NOW PLAYING') MUST be uppercase, text-xs, tracking-[0.2em].",
+      "Do NOT use Inter."
+    ]
+  },
+  "colors": {
+    "background": "bg-zinc-950",
+    "foreground": "text-zinc-50",
+    "primary": {
+      "DEFAULT": "bg-emerald-500",
+      "foreground": "text-zinc-950"
+    },
+    "surface": {
+      "glass": "backdrop-blur-2xl bg-zinc-900/60 border border-white/10 shadow-[0_8px_32px_rgba(0,0,0,0.4)]",
+      "solid": "bg-zinc-900 border border-zinc-800"
+    },
+    "accent": "text-emerald-400",
+    "muted": "text-zinc-400",
+    "rules": [
+      "Never use pure black or pure grey. Always tint with zinc (blue/grey) to keep it alive.",
+      "For AI sections, use subtle gradients like black to dark emerald."
+    ]
+  },
+  "layout_and_spacing": {
+    "general_rules": [
+      "Use generous spacing: p-6 or p-8 inside cards.",
+      "Images should have nested radii (e.g., parent rounded-2xl, image rounded-xl)."
+    ],
+    "mobile_navigation_fix": [
+      "CRITICAL: The bottom mobile navigation must be fixed at the bottom of the viewport: `fixed bottom-0 left-0 w-full z-50`.",
+      "The 'Mini Player' (when browsing) must float directly above the mobile navigation: e.g., `fixed bottom-[72px] left-0 w-full z-40 px-4` (adjust 72px based on actual nav height).",
+      "Main content container MUST have `pb-[160px]` (padding-bottom) to prevent overlapping with the mini-player and bottom nav."
+    ]
+  },
+  "motion_and_interactions": {
+    "scroll": "Implement @studio-freight/lenis for smooth scrolling. Wrap the main app.",
+    "hover_states": "Interactive items (like tracks in a list) must have `hover:bg-white/5 transition-colors`.",
+    "player_controls": "Active states on player buttons should scale down slightly (`active:scale-95 transition-transform`)."
+  },
+  "components": {
+    "icons": {
+      "library": "@phosphor-icons/react",
+      "instructions": "Run `yarn add @phosphor-icons/react`. Use Weight: fill for active, regular for inactive. E.g., PlayCircle, PauseCircle, SkipForward, SkipBack, Heart, TextAa (for lyrics)."
+    },
+    "ai_playlist_card": {
+      "style": "The 'Tracing Beam' or subtle animated glowing border to indicate AI/magic. Background: deep gradient from black to very dark emerald."
+    },
+    "music_collector_list": {
+      "style": "Dense horizontal rows. Track number (muted), Album art (small square, rounded-md), Title (bold), Artist (muted). Right-aligned duration or 'more' button."
+    },
+    "full_screen_player": {
+      "style": "Album art takes up max-h-[50vh] md:max-h-[60vh] to avoid overwhelming small screens. Heavy glassmorphism controls. Buttons must be clear with at least 3:1 contrast."
+    }
+  },
+  "testing": {
+    "data_testid_rules": "All interactive elements MUST have a `data-testid` (e.g., `data-testid=\"play-button\"`, `data-testid=\"favorite-button\"`, `data-testid=\"lyrics-toggle\"`)."
+  },
+  "media": {
+    "album_covers": [
+      {
+        "url": "https://images.unsplash.com/photo-1681548142708-3509ba857e6d?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjY2NzZ8MHwxfHNlYXJjaHwyfHxhYnN0cmFjdCUyMGZsdWlkJTIwYXJ0fGVufDB8fHx8MTc3NTYyMjk3MXww&ixlib=rb-4.1.0&q=85",
+        "description": "Abstract fluid art (Indie Pop / Electronic)",
+        "category": "album_art"
+      },
+      {
+        "url": "https://images.unsplash.com/photo-1615364900858-572bae44ea89?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDk1Nzl8MHwxfHNlYXJjaHwyfHx2aW55bCUyMHJlY29yZCUyMHBsYXllcnxlbnwwfHx8fDE3NzU2MjI5NzF8MA&ixlib=rb-4.1.0&q=85",
+        "description": "Black vinyl record player (Jazz / Classic)",
+        "category": "album_art"
+      },
+      {
+        "url": "https://images.unsplash.com/photo-1620983626630-6b8a2ce4b9fe?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzMzN8MHwxfHNlYXJjaHwyfHxuZW9uJTIwY2l0eSUyMG5pZ2h0fGVufDB8fHx8MTc3NTYyMjk3MXww&ixlib=rb-4.1.0&q=85",
+        "description": "Neon city signage (Hip-hop / Synthwave)",
+        "category": "album_art"
+      },
+      {
+        "url": "https://images.unsplash.com/photo-1551873521-929040ff8bc4?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NTYxODh8MHwxfHNlYXJjaHw0fHxjb25jZXJ0JTIwY3Jvd2QlMjBuaWdodHxlbnwwfHx8fDE3NzU2MjI5NjB8MA&ixlib=rb-4.1.0&q=85",
+        "description": "Concert crowd night (Live / Rock)",
+        "category": "album_art"
+      }
+    ],
+    "ai_playlist_covers": [
+      {
+        "url": "https://images.pexels.com/photos/33864290/pexels-photo-33864290.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+        "description": "Dynamic abstract swirling greens/purples for AI generated mix",
+        "category": "ai_cover"
+      }
+    ],
+    "user_avatars": [
+      {
+        "url": "https://images.pexels.com/photos/10040315/pexels-photo-10040315.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+        "description": "Creative portrait with neon halo effect",
+        "category": "avatar"
+      }
+    ]
+  }
+}
