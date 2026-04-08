@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import {
   View,
   Text,
@@ -11,6 +11,7 @@ import {
   Alert,
   RefreshControl,
   Platform,
+  Modal,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -21,22 +22,55 @@ import { Track } from '../../src/types';
 import { DEMO_TRACKS } from '../../src/data/demoTracks';
 import * as DocumentPicker from 'expo-document-picker';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useEffect } from 'react';
 
 export default function LibraryScreen() {
   const { colors } = useTheme();
-  const { playTrack, currentTrack, isPlaying } = useAudio();
+  const { playTrack, currentTrack, isPlaying, toggleFavorite } = useAudio();
   const [searchQuery, setSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState('all');
   const [activeTab, setActiveTab] = useState<'nidalum' | 'local'>('nidalum');
   const [localTracks, setLocalTracks] = useState<Track[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [scanning, setScanning] = useState(false);
+  const [menuTrack, setMenuTrack] = useState<Track | null>(null);
+  const [hiddenDemoIds, setHiddenDemoIds] = useState<string[]>([]);
 
   // Load saved local tracks from storage
   useEffect(() => {
     loadLocalTracks();
+    loadHiddenDemos();
   }, []);
+
+  const loadHiddenDemos = async () => {
+    try {
+      const stored = await AsyncStorage.getItem('hiddenDemoIds');
+      if (stored) setHiddenDemoIds(JSON.parse(stored));
+    } catch (e) {}
+  };
+
+  const deleteTrack = (track: Track) => {
+    Alert.alert(
+      'Supprimer',
+      `Supprimer "${track.title}" de la bibliotheque ?`,
+      [
+        { text: 'Annuler', style: 'cancel' },
+        {
+          text: 'Supprimer',
+          style: 'destructive',
+          onPress: async () => {
+            if (track.is_local) {
+              removeLocalTrack(track.id);
+            } else {
+              const updated = [...hiddenDemoIds, track.id];
+              setHiddenDemoIds(updated);
+              await AsyncStorage.setItem('hiddenDemoIds', JSON.stringify(updated));
+            }
+            setMenuTrack(null);
+          },
+        },
+      ]
+    );
+  };
 
   const loadLocalTracks = async () => {
     try {
@@ -123,8 +157,8 @@ export default function LibraryScreen() {
     { id: 'Drum & Bass', label: 'Drum & Bass' },
   ];
 
-  const currentTracks = activeTab === 'nidalum' ? DEMO_TRACKS : localTracks;
-  const allTracks = [...DEMO_TRACKS, ...localTracks];
+  const currentTracks = activeTab === 'nidalum' ? DEMO_TRACKS.filter(t => !hiddenDemoIds.includes(t.id)) : localTracks;
+  const allTracks = [...DEMO_TRACKS.filter(t => !hiddenDemoIds.includes(t.id)), ...localTracks];
 
   const filteredTracks = currentTracks.filter((t) => {
     const matchesSearch = !searchQuery ||
@@ -207,7 +241,7 @@ export default function LibraryScreen() {
           </View>
         </View>
 
-        <TouchableOpacity style={styles.moreBtn}>
+        <TouchableOpacity style={styles.moreBtn} onPress={() => setMenuTrack(item)}>
           <Ionicons name="ellipsis-vertical" size={18} color={colors.textSecondary} />
         </TouchableOpacity>
       </TouchableOpacity>
@@ -229,7 +263,7 @@ export default function LibraryScreen() {
         <Text style={[styles.brandName, { color: colors.primary }]}>NIDALUM</Text>
         <Text style={[styles.headerTitle, { color: colors.text }]}>Bibliotheque</Text>
         <Text style={[styles.headerSub, { color: colors.textSecondary }]}>
-          {DEMO_TRACKS.length + localTracks.length} titres
+          {DEMO_TRACKS.filter(t => !hiddenDemoIds.includes(t.id)).length + localTracks.length} titres
         </Text>
       </View>
 
@@ -260,7 +294,7 @@ export default function LibraryScreen() {
         >
           <Ionicons name="musical-notes" size={16} color={activeTab === 'nidalum' ? NIDALUM_COLORS.background : colors.textSecondary} />
           <Text style={[styles.tabText, { color: activeTab === 'nidalum' ? NIDALUM_COLORS.background : colors.text }]}>
-            NIDALUM ({DEMO_TRACKS.length})
+            NIDALUM ({DEMO_TRACKS.filter(t => !hiddenDemoIds.includes(t.id)).length})
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
@@ -340,6 +374,52 @@ export default function LibraryScreen() {
           </View>
         }
       />
+
+      {/* Track Menu Modal */}
+      {menuTrack && (
+        <Modal
+          transparent
+          animationType="fade"
+          visible={!!menuTrack}
+          onRequestClose={() => setMenuTrack(null)}
+        >
+          <TouchableOpacity
+            style={styles.modalOverlay}
+            activeOpacity={1}
+            onPress={() => setMenuTrack(null)}
+          >
+            <View style={[styles.menuSheet, { backgroundColor: NIDALUM_COLORS.surface }]}>
+              <Text style={[styles.menuTitle, { color: colors.text }]} numberOfLines={1}>
+                {menuTrack.title}
+              </Text>
+              <Text style={[styles.menuSub, { color: colors.textSecondary }]}>
+                {menuTrack.artist}
+              </Text>
+
+              <TouchableOpacity style={styles.menuItem} onPress={() => { handlePlay(menuTrack); setMenuTrack(null); }}>
+                <Ionicons name="play-circle" size={22} color={colors.primary} />
+                <Text style={[styles.menuItemText, { color: colors.text }]}>Lire</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity style={styles.menuItem} onPress={() => { toggleFavorite(menuTrack.id); setMenuTrack(null); }}>
+                <Ionicons name={menuTrack.is_favorite ? 'heart' : 'heart-outline'} size={22} color={NIDALUM_COLORS.secondary} />
+                <Text style={[styles.menuItemText, { color: colors.text }]}>
+                  {menuTrack.is_favorite ? 'Retirer des favoris' : 'Ajouter aux favoris'}
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity style={styles.menuItem} onPress={() => deleteTrack(menuTrack)}>
+                <Ionicons name="trash" size={22} color="#FF4444" />
+                <Text style={[styles.menuItemText, { color: '#FF4444' }]}>Supprimer</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity style={[styles.menuCancelBtn, { backgroundColor: NIDALUM_COLORS.border }]} onPress={() => setMenuTrack(null)}>
+                <Text style={[styles.menuCancelText, { color: colors.text }]}>Annuler</Text>
+              </TouchableOpacity>
+            </View>
+          </TouchableOpacity>
+        </Modal>
+      )}
     </SafeAreaView>
   );
 }
@@ -412,4 +492,50 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20, paddingVertical: 12, borderRadius: 20, marginTop: 16,
   },
   emptyBrowseBtnText: { fontSize: 14, fontWeight: '700', color: NIDALUM_COLORS.background },
+
+  /* Track menu modal */
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.7)',
+    justifyContent: 'flex-end',
+  },
+  menuSheet: {
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    padding: 24,
+    paddingBottom: 40,
+  },
+  menuTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    textAlign: 'center',
+  },
+  menuSub: {
+    fontSize: 13,
+    textAlign: 'center',
+    marginBottom: 20,
+    marginTop: 4,
+  },
+  menuItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: NIDALUM_COLORS.border,
+  },
+  menuItemText: {
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  menuCancelBtn: {
+    alignItems: 'center',
+    paddingVertical: 14,
+    borderRadius: 14,
+    marginTop: 16,
+  },
+  menuCancelText: {
+    fontSize: 15,
+    fontWeight: '700',
+  },
 });

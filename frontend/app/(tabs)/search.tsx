@@ -31,14 +31,16 @@ const SUGGESTIONS = [
 
 export default function SearchScreen() {
   const { colors } = useTheme();
-  const { playTrack, currentTrack, isPlaying } = useAudio();
+  const { playTrack, currentTrack, isPlaying, tracks: localTracks } = useAudio();
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('all');
+
+  const allTracks = useMemo(() => [...DEMO_TRACKS, ...localTracks], [localTracks]);
 
   const results = useMemo(() => {
     if (!query.trim()) return [];
     const q = query.toLowerCase();
-    return DEMO_TRACKS.filter((t) => {
+    return allTracks.filter((t) => {
       const matchTitle = t.title.toLowerCase().includes(q);
       const matchArtist = t.artist.toLowerCase().includes(q);
       const matchAlbum = t.album?.toLowerCase().includes(q);
@@ -51,32 +53,40 @@ export default function SearchScreen() {
       if (category === 'genres') return matchGenre;
       return matchTitle || matchArtist || matchAlbum || matchGenre || matchMood;
     });
-  }, [query, category]);
+  }, [query, category, allTracks]);
 
   const fmt = (s: number) => `${Math.floor(s / 60)}:${Math.floor(s % 60).toString().padStart(2, '0')}`;
 
   const renderResult = ({ item }: { item: Track }) => {
     const isActive = currentTrack?.id === item.id;
+    const isLocal = item.is_local;
     return (
       <TouchableOpacity
         style={[styles.resultCard, { backgroundColor: isActive ? colors.primary + '15' : NIDALUM_COLORS.surface }]}
-        onPress={() => playTrack(item, DEMO_TRACKS)}
+        onPress={() => playTrack(item, allTracks)}
         activeOpacity={0.7}
       >
         {item.artwork ? (
           <Image source={{ uri: item.artwork }} style={styles.resultArt} />
         ) : (
-          <View style={[styles.resultArtFallback, { backgroundColor: colors.primary + '20' }]}>
-            <Ionicons name="musical-note" size={20} color={colors.primary} />
+          <View style={[styles.resultArtFallback, { backgroundColor: isLocal ? NIDALUM_COLORS.primary + '20' : colors.primary + '20' }]}>
+            <Ionicons name="musical-note" size={20} color={isLocal ? NIDALUM_COLORS.primary : colors.primary} />
           </View>
         )}
         <View style={styles.resultInfo}>
           <Text style={[styles.resultTitle, { color: isActive ? colors.primary : colors.text }]} numberOfLines={1}>
             {item.title}
           </Text>
-          <Text style={[styles.resultSub, { color: colors.textSecondary }]} numberOfLines={1}>
-            {item.artist} • {item.album}
-          </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 }}>
+            {isLocal && (
+              <View style={{ backgroundColor: NIDALUM_COLORS.primary + '20', paddingHorizontal: 6, paddingVertical: 1, borderRadius: 4 }}>
+                <Text style={{ color: NIDALUM_COLORS.primary, fontSize: 9, fontWeight: '800' }}>LOCAL</Text>
+              </View>
+            )}
+            <Text style={[styles.resultSub, { color: colors.textSecondary }]} numberOfLines={1}>
+              {item.artist} {item.album ? `\u2022 ${item.album}` : ''}
+            </Text>
+          </View>
         </View>
         <Text style={[styles.resultDuration, { color: colors.textSecondary }]}>{fmt(item.duration)}</Text>
       </TouchableOpacity>
@@ -167,7 +177,7 @@ export default function SearchScreen() {
 
           <Text style={[styles.sectionLabel, { color: colors.textSecondary, paddingHorizontal: 20, marginTop: 20 }]}>PARCOURIR PAR GENRE</Text>
           {['Synthwave', 'Electronic', 'Ambient', 'Chillwave', 'Drum & Bass', 'Space Ambient'].map((g) => {
-            const count = DEMO_TRACKS.filter((t) => t.genre === g).length;
+            const count = allTracks.filter((t) => t.genre === g).length;
             return (
               <TouchableOpacity
                 key={g}
