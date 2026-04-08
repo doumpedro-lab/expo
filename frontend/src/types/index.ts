@@ -14,6 +14,7 @@ export interface Track {
   play_count?: number;
   last_played?: string;
   is_favorite?: boolean;
+  is_local?: boolean;
   user_id?: string;
   // AI-analyzed fields
   mood?: string;

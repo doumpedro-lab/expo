@@ -1,7 +1,8 @@
 import { Track } from '../types';
 
-// Audio base path — served from backend /api/audio/
-const AUDIO_BASE = '/api/audio';
+// Use the same base URL as the API service for absolute audio URLs
+const BACKEND_URL = process.env.EXPO_PUBLIC_BACKEND_URL || '';
+const AUDIO_BASE = `${BACKEND_URL}/api/audio`;
 
 export const DEMO_TRACKS: Track[] = [
   {

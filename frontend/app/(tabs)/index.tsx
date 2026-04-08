@@ -10,6 +10,7 @@ import {
   TextInput,
   Alert,
   RefreshControl,
+  Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -18,20 +19,99 @@ import { useAudio } from '../../src/contexts/AudioContext';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Track } from '../../src/types';
 import { DEMO_TRACKS } from '../../src/data/demoTracks';
+import * as DocumentPicker from 'expo-document-picker';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useEffect } from 'react';
 
 export default function LibraryScreen() {
   const { colors } = useTheme();
-  const { playTrack, currentTrack, isPlaying, tracks, setTracks } = useAudio();
+  const { playTrack, currentTrack, isPlaying } = useAudio();
   const [searchQuery, setSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState('all');
+  const [activeTab, setActiveTab] = useState<'nidalum' | 'local'>('nidalum');
+  const [localTracks, setLocalTracks] = useState<Track[]>([]);
   const [refreshing, setRefreshing] = useState(false);
+  const [scanning, setScanning] = useState(false);
 
-  // Always show demo tracks
-  const allTracks = DEMO_TRACKS;
+  // Load saved local tracks from storage
+  useEffect(() => {
+    loadLocalTracks();
+  }, []);
+
+  const loadLocalTracks = async () => {
+    try {
+      const saved = await AsyncStorage.getItem('nidalum_local_tracks');
+      if (saved) setLocalTracks(JSON.parse(saved));
+    } catch (e) {
+      console.error('Failed to load local tracks:', e);
+    }
+  };
+
+  const saveLocalTracks = async (tracks: Track[]) => {
+    try {
+      await AsyncStorage.setItem('nidalum_local_tracks', JSON.stringify(tracks));
+    } catch (e) {
+      console.error('Failed to save local tracks:', e);
+    }
+  };
+
+  const handleBrowseFiles = async () => {
+    try {
+      setScanning(true);
+      const result = await DocumentPicker.getDocumentAsync({
+        type: ['audio/*'],
+        multiple: true,
+        copyToCacheDirectory: true,
+      });
+
+      if (!result.canceled && result.assets && result.assets.length > 0) {
+        const newTracks: Track[] = result.assets.map((asset, idx) => {
+          // Extract title from filename
+          const fileName = asset.name || 'Unknown';
+          const title = fileName.replace(/\.[^/.]+$/, '');
+          const ext = fileName.split('.').pop()?.toLowerCase() || 'mp3';
+
+          return {
+            id: `local_${Date.now()}_${idx}`,
+            title: title,
+            artist: 'Fichier Local',
+            album: 'Ma Musique',
+            duration: 0,
+            uri: asset.uri,
+            file_type: ext,
+            file_size: asset.size || 0,
+            is_local: true,
+            genre: 'Local',
+            mood: 'chill',
+          };
+        });
+
+        const merged = [...localTracks, ...newTracks];
+        setLocalTracks(merged);
+        await saveLocalTracks(merged);
+        setActiveTab('local');
+        Alert.alert(
+          'Fichiers importes',
+          `${newTracks.length} fichier${newTracks.length > 1 ? 's' : ''} ajoute${newTracks.length > 1 ? 's' : ''} a votre bibliotheque`
+        );
+      }
+    } catch (error) {
+      console.error('Error picking files:', error);
+      Alert.alert('Erreur', "Impossible d'acceder aux fichiers");
+    }
+    setScanning(false);
+  };
+
+  const removeLocalTrack = (trackId: string) => {
+    const updated = localTracks.filter(t => t.id !== trackId);
+    setLocalTracks(updated);
+    saveLocalTracks(updated);
+  };
 
   const onRefresh = useCallback(() => {
     setRefreshing(true);
-    setTimeout(() => setRefreshing(false), 800);
+    loadLocalTracks();
+    setTimeout(() => setRefreshing(false), 500);
   }, []);
 
   const FILTERS = [
@@ -43,10 +123,15 @@ export default function LibraryScreen() {
     { id: 'Drum & Bass', label: 'Drum & Bass' },
   ];
 
-  const filteredTracks = allTracks.filter((t) => {
+  const currentTracks = activeTab === 'nidalum' ? DEMO_TRACKS : localTracks;
+  const allTracks = [...DEMO_TRACKS, ...localTracks];
+
+  const filteredTracks = currentTracks.filter((t) => {
     const matchesSearch = !searchQuery ||
       t.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      t.artist.toLowerCase().includes(searchQuery.toLowerCase());
+      t.artist.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (t.album || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (t.genre || '').toLowerCase().includes(searchQuery.toLowerCase());
     const matchesFilter = activeFilter === 'all' || t.genre === activeFilter;
     return matchesSearch && matchesFilter;
   });
@@ -56,6 +141,7 @@ export default function LibraryScreen() {
   };
 
   const fmtDuration = (s: number) => {
+    if (!s || s <= 0) return '--:--';
     const m = Math.floor(s / 60);
     const sec = Math.floor(s % 60);
     return `${m}:${sec.toString().padStart(2, '0')}`;
@@ -63,6 +149,7 @@ export default function LibraryScreen() {
 
   const renderTrack = ({ item }: { item: Track }) => {
     const isActive = currentTrack?.id === item.id;
+    const isLocal = item.is_local;
 
     return (
       <TouchableOpacity
@@ -75,12 +162,12 @@ export default function LibraryScreen() {
           {item.artwork ? (
             <Image source={{ uri: item.artwork }} style={styles.trackArtImage} />
           ) : (
-            <View style={[styles.trackArtFallback, { backgroundColor: colors.primary + '20' }]}>
-              <Ionicons name="musical-note" size={22} color={colors.primary} />
+            <View style={[styles.trackArtFallback, { backgroundColor: isLocal ? NIDALUM_COLORS.primary + '20' : NIDALUM_COLORS.secondary + '20' }]}>
+              <Ionicons name={isLocal ? 'folder' : 'musical-note'} size={22} color={isLocal ? NIDALUM_COLORS.primary : NIDALUM_COLORS.secondary} />
             </View>
           )}
           {isActive && (
-            <View style={[styles.playingOverlay, { backgroundColor: 'rgba(0,0,0,0.5)' }]}>
+            <View style={styles.playingOverlay}>
               <Ionicons name={isPlaying ? 'pause' : 'play'} size={18} color={colors.primary} />
             </View>
           )}
@@ -92,13 +179,25 @@ export default function LibraryScreen() {
             {item.title}
           </Text>
           <Text style={[styles.trackArtist, { color: colors.textSecondary }]} numberOfLines={1}>
-            {item.artist} • {item.album}
+            {item.artist} {item.album ? `• ${item.album}` : ''}
           </Text>
           <View style={styles.trackMeta}>
-            {item.genre && (
+            {isLocal && (
+              <View style={[styles.localBadge, { backgroundColor: NIDALUM_COLORS.primary + '20' }]}>
+                <Text style={[styles.localBadgeText, { color: NIDALUM_COLORS.primary }]}>LOCAL</Text>
+              </View>
+            )}
+            {item.genre && !isLocal && (
               <View style={[styles.genrePill, { backgroundColor: (isActive ? colors.primary : NIDALUM_COLORS.secondary) + '20' }]}>
                 <Text style={[styles.genreText, { color: isActive ? colors.primary : NIDALUM_COLORS.secondary }]}>
                   {item.genre}
+                </Text>
+              </View>
+            )}
+            {item.file_type && isLocal && (
+              <View style={[styles.genrePill, { backgroundColor: NIDALUM_COLORS.secondary + '20' }]}>
+                <Text style={[styles.genreText, { color: NIDALUM_COLORS.secondary }]}>
+                  {(item.file_type || '').toUpperCase()}
                 </Text>
               </View>
             )}
@@ -108,7 +207,13 @@ export default function LibraryScreen() {
           </View>
         </View>
 
-        <Ionicons name="ellipsis-vertical" size={18} color={colors.textSecondary} />
+        {isLocal ? (
+          <TouchableOpacity onPress={() => removeLocalTrack(item.id)} style={styles.removeBtn}>
+            <Ionicons name="close-circle" size={20} color="#FF4444" />
+          </TouchableOpacity>
+        ) : (
+          <Ionicons name="ellipsis-vertical" size={18} color={colors.textSecondary} />
+        )}
       </TouchableOpacity>
     );
   };
@@ -126,9 +231,9 @@ export default function LibraryScreen() {
           <Ionicons name="library" size={28} color={colors.primary} />
         </View>
         <Text style={[styles.brandName, { color: colors.primary }]}>NIDALUM</Text>
-        <Text style={[styles.headerTitle, { color: colors.text }]}>Bibliothèque</Text>
+        <Text style={[styles.headerTitle, { color: colors.text }]}>Bibliotheque</Text>
         <Text style={[styles.headerSub, { color: colors.textSecondary }]}>
-          {allTracks.length} titres
+          {DEMO_TRACKS.length + localTracks.length} titres
         </Text>
       </View>
 
@@ -151,36 +256,61 @@ export default function LibraryScreen() {
         </View>
       </View>
 
-      {/* Filters */}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.filterRow}
-        decelerationRate="fast"
-      >
-        {FILTERS.map((f) => (
-          <TouchableOpacity
-            key={f.id}
-            style={[
-              styles.filterPill,
-              {
-                backgroundColor: activeFilter === f.id ? colors.primary : NIDALUM_COLORS.surface,
-                borderColor: activeFilter === f.id ? colors.primary : NIDALUM_COLORS.border,
-              },
-            ]}
-            onPress={() => setActiveFilter(f.id)}
-          >
-            <Text
-              style={[
-                styles.filterText,
-                { color: activeFilter === f.id ? NIDALUM_COLORS.background : colors.text },
-              ]}
+      {/* Tab Selector: NIDALUM / LOCAL */}
+      <View style={styles.tabRow}>
+        <TouchableOpacity
+          style={[styles.tab, activeTab === 'nidalum' && { backgroundColor: colors.primary }]}
+          onPress={() => setActiveTab('nidalum')}
+        >
+          <Ionicons name="musical-notes" size={16} color={activeTab === 'nidalum' ? NIDALUM_COLORS.background : colors.textSecondary} />
+          <Text style={[styles.tabText, { color: activeTab === 'nidalum' ? NIDALUM_COLORS.background : colors.text }]}>
+            NIDALUM ({DEMO_TRACKS.length})
+          </Text>
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={[styles.tab, activeTab === 'local' && { backgroundColor: NIDALUM_COLORS.secondary }]}
+          onPress={() => setActiveTab('local')}
+        >
+          <Ionicons name="folder" size={16} color={activeTab === 'local' ? NIDALUM_COLORS.background : colors.textSecondary} />
+          <Text style={[styles.tabText, { color: activeTab === 'local' ? NIDALUM_COLORS.background : colors.text }]}>
+            LOCAL ({localTracks.length})
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* Genre Filters (only for NIDALUM tab) */}
+      {activeTab === 'nidalum' && (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow} decelerationRate="fast">
+          {FILTERS.map((f) => (
+            <TouchableOpacity
+              key={f.id}
+              style={[styles.filterPill, { backgroundColor: activeFilter === f.id ? colors.primary : NIDALUM_COLORS.surface, borderColor: activeFilter === f.id ? colors.primary : NIDALUM_COLORS.border }]}
+              onPress={() => setActiveFilter(f.id)}
             >
-              {f.label}
+              <Text style={[styles.filterText, { color: activeFilter === f.id ? NIDALUM_COLORS.background : colors.text }]}>{f.label}</Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
+      )}
+
+      {/* Browse Files Button (LOCAL tab) */}
+      {activeTab === 'local' && (
+        <View style={styles.browseSection}>
+          <TouchableOpacity
+            style={[styles.browseBtn, { backgroundColor: NIDALUM_COLORS.primary }]}
+            onPress={handleBrowseFiles}
+            disabled={scanning}
+          >
+            <Ionicons name="folder-open" size={20} color={NIDALUM_COLORS.background} />
+            <Text style={styles.browseBtnText}>
+              {scanning ? 'Scan en cours...' : 'Parcourir mes fichiers'}
             </Text>
           </TouchableOpacity>
-        ))}
-      </ScrollView>
+          <Text style={[styles.browseHint, { color: colors.textSecondary }]}>
+            MP3, FLAC, WAV, M4A, OGG, AAC
+          </Text>
+        </View>
+      )}
 
       {/* Track List */}
       <FlatList
@@ -195,8 +325,22 @@ export default function LibraryScreen() {
         }
         ListEmptyComponent={
           <View style={styles.emptyState}>
-            <Ionicons name="search" size={48} color={colors.textSecondary} />
-            <Text style={[styles.emptyText, { color: colors.textSecondary }]}>Aucun résultat</Text>
+            <Ionicons name={activeTab === 'local' ? 'folder-open' : 'search'} size={48} color={colors.textSecondary} />
+            <Text style={[styles.emptyText, { color: colors.text }]}>
+              {activeTab === 'local' ? 'Aucun fichier local' : 'Aucun resultat'}
+            </Text>
+            <Text style={[styles.emptySubText, { color: colors.textSecondary }]}>
+              {activeTab === 'local' ? 'Appuyez sur "Parcourir mes fichiers" pour ajouter de la musique' : 'Essayez un autre terme de recherche'}
+            </Text>
+            {activeTab === 'local' && (
+              <TouchableOpacity
+                style={[styles.emptyBrowseBtn, { backgroundColor: NIDALUM_COLORS.primary }]}
+                onPress={handleBrowseFiles}
+              >
+                <Ionicons name="add" size={18} color={NIDALUM_COLORS.background} />
+                <Text style={styles.emptyBrowseBtnText}>Ajouter des fichiers</Text>
+              </TouchableOpacity>
+            )}
           </View>
         }
       />
@@ -208,28 +352,35 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   gradient: { position: 'absolute', top: 0, left: 0, right: 0, height: 350 },
 
-  header: { alignItems: 'center', paddingTop: 16, paddingBottom: 16 },
-  headerIcon: {
-    width: 56, height: 56, borderRadius: 18,
-    alignItems: 'center', justifyContent: 'center', marginBottom: 12,
-  },
+  header: { alignItems: 'center', paddingTop: 16, paddingBottom: 12 },
+  headerIcon: { width: 56, height: 56, borderRadius: 18, alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
   brandName: { fontSize: 14, fontWeight: '900', letterSpacing: 4, marginBottom: 4 },
   headerTitle: { fontSize: 28, fontWeight: '800' },
   headerSub: { fontSize: 13, marginTop: 4 },
 
-  searchSection: { paddingHorizontal: 20, marginBottom: 12 },
-  searchBar: {
-    flexDirection: 'row', alignItems: 'center',
-    borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12, gap: 10,
-  },
+  searchSection: { paddingHorizontal: 20, marginBottom: 10 },
+  searchBar: { flexDirection: 'row', alignItems: 'center', borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12, gap: 10 },
   searchInput: { flex: 1, fontSize: 14 },
 
-  filterRow: { paddingHorizontal: 20, gap: 8, marginBottom: 12, paddingBottom: 4 },
-  filterPill: {
-    paddingHorizontal: 16, paddingVertical: 8,
-    borderRadius: 20, borderWidth: 1,
+  tabRow: { flexDirection: 'row', paddingHorizontal: 20, marginBottom: 10, gap: 8 },
+  tab: {
+    flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+    paddingVertical: 10, borderRadius: 14, gap: 6,
+    backgroundColor: NIDALUM_COLORS.surface,
   },
+  tabText: { fontSize: 12, fontWeight: '800' },
+
+  filterRow: { paddingHorizontal: 20, gap: 8, marginBottom: 10, paddingBottom: 4 },
+  filterPill: { paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20, borderWidth: 1 },
   filterText: { fontSize: 12, fontWeight: '700' },
+
+  browseSection: { paddingHorizontal: 20, marginBottom: 12 },
+  browseBtn: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+    paddingVertical: 14, borderRadius: 16, gap: 10,
+  },
+  browseBtnText: { fontSize: 15, fontWeight: '800', color: NIDALUM_COLORS.background },
+  browseHint: { fontSize: 11, textAlign: 'center', marginTop: 6 },
 
   listContent: { paddingHorizontal: 20, paddingBottom: 140 },
 
@@ -239,21 +390,29 @@ const styles = StyleSheet.create({
   },
   trackArt: { width: 56, height: 56, borderRadius: 12, overflow: 'hidden', position: 'relative' },
   trackArtImage: { width: 56, height: 56 },
-  trackArtFallback: {
-    width: 56, height: 56, alignItems: 'center', justifyContent: 'center', borderRadius: 12,
-  },
+  trackArtFallback: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center', borderRadius: 12 },
   playingOverlay: {
     ...StyleSheet.absoluteFillObject,
     alignItems: 'center', justifyContent: 'center', borderRadius: 12,
+    backgroundColor: 'rgba(0,0,0,0.5)',
   },
   trackInfo: { flex: 1 },
   trackTitle: { fontSize: 15, fontWeight: '700' },
   trackArtist: { fontSize: 12, marginTop: 2 },
   trackMeta: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 },
+  localBadge: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6 },
+  localBadgeText: { fontSize: 9, fontWeight: '900', letterSpacing: 1 },
   genrePill: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6 },
   genreText: { fontSize: 10, fontWeight: '700', letterSpacing: 0.5 },
   trackDuration: { fontSize: 11 },
+  removeBtn: { padding: 8 },
 
-  emptyState: { alignItems: 'center', paddingTop: 60, gap: 12 },
-  emptyText: { fontSize: 15, fontWeight: '600' },
+  emptyState: { alignItems: 'center', paddingTop: 60, gap: 8, paddingHorizontal: 32 },
+  emptyText: { fontSize: 18, fontWeight: '700' },
+  emptySubText: { fontSize: 13, textAlign: 'center', lineHeight: 18 },
+  emptyBrowseBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: 8,
+    paddingHorizontal: 20, paddingVertical: 12, borderRadius: 20, marginTop: 16,
+  },
+  emptyBrowseBtnText: { fontSize: 14, fontWeight: '700', color: NIDALUM_COLORS.background },
 });
