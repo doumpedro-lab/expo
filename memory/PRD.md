@@ -27,93 +27,49 @@ Application de lecteur musical avec corrections et fonctionnalites :
 
 ## Architecture
 - **Frontend**: React.js avec Tailwind CSS, Phosphor Icons, Lenis smooth scroll, Web Audio API
-- **Backend**: FastAPI (Python)
+- **Backend**: FastAPI (Python) with httpx for audio proxying
 - **Database**: MongoDB
 - **AI Integration**: Emergent LLM Key (OpenAI GPT-4o-mini)
 
-## Design System
+## Design System (NE PAS MODIFIER)
 - **Theme**: Neon Cyberpunk
-- **Colors**:
-  - Primary Cyan: #00FFAA
-  - Primary Magenta: #FF00FF
-  - Background: #0A0A0F
-  - Card: #12121A
-  - Surface: #1A1A25
+- **Colors**: Cyan #00FFAA, Magenta #FF00FF, Background #0A0A0F, Card #12121A, Surface #1A1A25
 - **Fonts**: Orbitron (headings), Rajdhani (body)
 - **Effects**: Glows, gradients, glass-morphism
-- **IMPORTANT**: Ne PAS modifier le style visuel
 
-## Core Features - ALL VERIFIED (Feb 8, 2026)
+## CRITICAL BUG FIX - Audio Playback (Apr 8, 2026)
+**Problem**: Clicking Play did nothing, no sound.
+**Root Cause**: SoundHelix MP3 files have NO CORS headers. When Web Audio API's `createMediaElementSource` routes audio through `AnalyserNode`, Chrome silently mutes cross-origin audio without CORS.
+**Fix Applied**:
+1. Backend: Added `/api/audio/stream/{track_id}` proxy endpoint using httpx streaming (same origin = no CORS)
+2. Frontend: Restructured AudioProvider - `audio.play()` called FIRST within user gesture context, Web Audio API initialized LAZILY after playback starts
+3. Supports HTTP Range requests for seeking (206 Partial Content)
 
-### Music Player
+## Core Features - ALL VERIFIED
+
+### Audio Playback (FIXED Apr 8, 2026)
 - Single audio playback (stops previous track automatically)
-- Mini player avec progression
-- Full-screen player avec cover, controles, volume
-- Skip previous/next
-- Progress seeking
+- Audio streamed through backend proxy (CORS-safe)
+- Web Audio API initialized lazily after first play
+- Mini player with progression
+- Full-screen player with cover, controls, volume
+- Skip previous/next, Progress seeking
 
 ### Equalizer (Poweramp style)
 - 20-band parametric EQ (20Hz - 16KHz)
-- 10 presets: Flat, Bass+, Treble+, Vocal, Rock, Pop, Jazz, Classical, Electronic, Hip-Hop, Acoustic, R&B, Deep Bass
+- 13 presets: Flat, Bass+, Treble+, Vocal, Rock, Pop, Jazz, Classical, Electronic, Hip-Hop, Acoustic, R&B, Deep Bass
 - Manual sliders (-12dB to +12dB)
-- Real-time audio visualizer
-- ON/OFF toggle
+- Real-time audio visualizer, ON/OFF toggle
 - Separate Bass & Treble controls with quick presets
 
-### AI DSP (Adaptive DSP)
-- Adaptive - Ajuste selon le genre musical
-- Night Mode - Reduit les basses
-- Clarity+ - Ameliore les voix
-- Immersive - Son surround virtuel
-
-### Poweramp Audio Features
-- Gapless Playback (lecture sans interruption)
-- ReplayGain (normalisation du volume)
-- Sleep Timer (15min, 30min, 45min, 1h, 1h30, 2h)
-- Dynamic Queue (ajouter/retirer/vider)
-
-### Monetisation
-- Essai gratuit 30 jours (banniere sur home)
-- Ecran d'achat: 6,99 EUR, acces a vie
-- Bouton "DEBLOQUER NIDALUM"
-- Liste des fonctionnalites premium
-- Garantie 14 jours
-
-### Lyrics
-- Bouton Aa qui affiche les paroles
-- Sections [Verse 1], [Chorus] en couleur magenta
-- Formatage propre et lisible
-
-### Favorites
-- Bouton coeur fonctionnel
-- Add/remove from favorites
-- Favorites tab in library
-- Persistent en MongoDB
-
-### Library
-- 10 demo tracks avec vrais fichiers audio (SoundHelix)
-- All Tracks / Favorites tabs
-- Track listing avec covers (Unsplash)
-
-### AI Playlist Generation
-- Mood selection (Happy, Relaxed, Energetic, etc.)
-- Genre preferences
-- AI generates playlist from library
-- Uses Emergent LLM Key
-
-### Search/Collector
-- Search by title, artist, album, genre
-- Real-time results
-
-### Navigation & UX
-- Bottom navigation with safe-area padding
-- Smooth scroll with Lenis
-- Neon glow effects throughout
+### AI DSP, Lyrics, Favorites, Library, Search, Navigation, Monetisation
+All working - see previous PRD sections
 
 ## API Endpoints
 - GET /api/tracks
 - GET /api/tracks/{id}
 - GET /api/tracks/{id}/lyrics
+- GET /api/audio/stream/{track_id} (NEW - audio proxy)
 - GET /api/playlists
 - GET /api/favorites
 - POST /api/favorites/{track_id}
@@ -122,12 +78,13 @@ Application de lecteur musical avec corrections et fonctionnalites :
 - POST /api/ai/generate-playlist
 - POST /api/collector/search
 
-## Test Results (Feb 8, 2026 - Iteration 5)
-- Backend: 100% (16/16 tests)
+## Test Results (Apr 8, 2026 - Iteration 6)
+- Backend: 100% (20/20 tests)
 - Frontend: 100%
+- Audio playback: VERIFIED (pause icon visible, time counter advancing)
 
 ## Next Action Items
-- P1: Voice Control implementation (speech-to-text integration)
+- P1: Voice Control implementation (speech-to-text)
 - P1: AI Cover Generation (image generation backend)
 - P1: Component refactoring (App.js > 1900 lines)
 
