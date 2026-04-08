@@ -1,0 +1,133 @@
+{
+  "timestamp": "2026-04-08T04:45:44.048935",
+  "summary": {
+    "tests_run": 13,
+    "tests_passed": 13,
+    "success_rate": 100.0
+  },
+  "detailed_results": [
+    {
+      "test_name": "API Root",
+      "endpoint": "",
+      "method": "GET",
+      "expected_status": 200,
+      "actual_status": 200,
+      "success": true,
+      "response_size": 30
+    },
+    {
+      "test_name": "Get All Tracks",
+      "endpoint": "tracks",
+      "method": "GET",
+      "expected_status": 200,
+      "actual_status": 200,
+      "success": true,
+      "response_size": 5206,
+      "response_count": 10
+    },
+    {
+      "test_name": "Get Track track-1",
+      "endpoint": "tracks/track-1",
+      "method": "GET",
+      "expected_status": 200,
+      "actual_status": 200,
+      "success": true,
+      "response_size": 531
+    },
+    {
+      "test_name": "Get Track Lyrics",
+      "endpoint": "tracks/track-1/lyrics",
+      "method": "GET",
+      "expected_status": 200,
+      "actual_status": 200,
+      "success": true,
+      "response_size": 303
+    },
+    {
+      "test_name": "Get All Playlists",
+      "endpoint": "playlists",
+      "method": "GET",
+      "expected_status": 200,
+      "actual_status": 200,
+      "success": true,
+      "response_size": 913,
+      "response_count": 3
+    },
+    {
+      "test_name": "Get Playlist playlist-1",
+      "endpoint": "playlists/playlist-1",
+      "method": "GET",
+      "expected_status": 200,
+      "actual_status": 200,
+      "success": true,
+      "response_size": 1865,
+      "tracks_count": 3
+    },
+    {
+      "test_name": "Check Favorite Status",
+      "endpoint": "favorites/check/track-1",
+      "method": "GET",
+      "expected_status": 200,
+      "actual_status": 200,
+      "success": true,
+      "response_size": 20
+    },
+    {
+      "test_name": "Add to Favorites",
+      "endpoint": "favorites/track-1",
+      "method": "POST",
+      "expected_status": 200,
+      "actual_status": 200,
+      "success": true,
+      "response_size": 53
+    },
+    {
+      "test_name": "Get All Favorites",
+      "endpoint": "favorites",
+      "method": "GET",
+      "expected_status": 200,
+      "actual_status": 200,
+      "success": true,
+      "response_size": 671,
+      "tracks_count": 1
+    },
+    {
+      "test_name": "Remove from Favorites",
+      "endpoint": "favorites/track-1",
+      "method": "DELETE",
+      "expected_status": 200,
+      "actual_status": 200,
+      "success": true,
+      "response_size": 56
+    },
+    {
+      "test_name": "Search Tracks",
+      "endpoint": "collector/search",
+      "method": "POST",
+      "expected_status": 200,
+      "actual_status": 200,
+      "success": true,
+      "response_size": 574,
+      "results_count": 1
+    },
+    {
+      "test_name": "Discover by Genre",
+      "endpoint": "collector/discover",
+      "method": "GET",
+      "expected_status": 200,
+      "actual_status": 200,
+      "success": true,
+      "response_size": 5334
+    },
+    {
+      "test_name": "Generate AI Playlist",
+      "endpoint": "ai/generate-playlist",
+      "method": "POST",
+      "expected_status": 200,
+      "actual_status": 200,
+      "success": true,
+      "response_size": 2569,
+      "tracks_count": 4
+    }
+  ]
+}
