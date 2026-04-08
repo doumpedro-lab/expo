@@ -254,5 +254,46 @@ class TestAPIRoot:
         print("✓ GET /api/ - API root accessible")
 
 
+class TestAudioStreamProxy:
+    """Tests for /api/audio/stream/{track_id} endpoint - CORS fix for Web Audio API"""
+    
+    def test_audio_stream_returns_200(self):
+        """GET /api/audio/stream/track-1 - should return 200 with audio/mpeg"""
+        response = requests.get(f"{BASE_URL}/api/audio/stream/track-1", stream=True)
+        assert response.status_code == 200
+        assert response.headers.get("Content-Type") == "audio/mpeg"
+        assert response.headers.get("Accept-Ranges") == "bytes"
+        # Close the stream to avoid downloading full file
+        response.close()
+        print("✓ GET /api/audio/stream/track-1 - returns 200 with audio/mpeg")
+    
+    def test_audio_stream_range_request(self):
+        """GET /api/audio/stream/track-1 with Range header - should return 206 Partial Content"""
+        headers = {"Range": "bytes=0-1000"}
+        response = requests.get(f"{BASE_URL}/api/audio/stream/track-1", headers=headers, stream=True)
+        assert response.status_code == 206
+        assert response.headers.get("Content-Type") == "audio/mpeg"
+        assert "Content-Range" in response.headers
+        content_range = response.headers.get("Content-Range")
+        assert content_range.startswith("bytes 0-1000/")
+        response.close()
+        print("✓ GET /api/audio/stream/track-1 with Range - returns 206 Partial Content")
+    
+    def test_audio_stream_track_not_found(self):
+        """GET /api/audio/stream/non-existent - should return 404"""
+        response = requests.get(f"{BASE_URL}/api/audio/stream/non-existent-track")
+        assert response.status_code == 404
+        print("✓ GET /api/audio/stream/non-existent - returns 404")
+    
+    def test_audio_stream_multiple_tracks(self):
+        """Verify audio proxy works for multiple tracks"""
+        for track_id in ["track-1", "track-2", "track-3"]:
+            response = requests.get(f"{BASE_URL}/api/audio/stream/{track_id}", stream=True)
+            assert response.status_code == 200
+            assert response.headers.get("Content-Type") == "audio/mpeg"
+            response.close()
+        print("✓ Audio proxy works for track-1, track-2, track-3")
+
+
 if __name__ == "__main__":
     pytest.main([__file__, "-v", "--tb=short"])

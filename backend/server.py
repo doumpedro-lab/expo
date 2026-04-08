@@ -1,4 +1,5 @@
-from fastapi import FastAPI, APIRouter, HTTPException
+from fastapi import FastAPI, APIRouter, HTTPException, Request
+from fastapi.responses import StreamingResponse
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -10,6 +11,7 @@ from typing import List, Optional
 import uuid
 from datetime import datetime, timezone
 from emergentintegrations.llm.chat import LlmChat, UserMessage
+import httpx
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -456,6 +458,59 @@ Return ONLY the JSON, no other text."""
     except Exception as e:
         logger.error(f"AI playlist generation error: {e}")
         raise HTTPException(status_code=500, detail=f"Failed to generate playlist: {str(e)}")
+
+# --- AUDIO STREAMING PROXY (CORS fix) ---
+
+@api_router.get("/audio/stream/{track_id}")
+async def stream_audio(track_id: str, request: Request):
+    """Stream audio through backend to avoid CORS issues with Web Audio API"""
+    track = await db.tracks.find_one({"id": track_id}, {"_id": 0})
+    if not track:
+        raise HTTPException(status_code=404, detail="Track not found")
+
+    audio_url = track.get("audio_url")
+    if not audio_url:
+        raise HTTPException(status_code=404, detail="No audio URL")
+
+    # Forward Range header for seeking support
+    proxy_headers = {}
+    range_header = request.headers.get("range")
+    if range_header:
+        proxy_headers["Range"] = range_header
+
+    client = httpx.AsyncClient(follow_redirects=True, timeout=30.0)
+    try:
+        upstream = await client.send(
+            client.build_request("GET", audio_url, headers=proxy_headers),
+            stream=True,
+        )
+    except Exception as e:
+        await client.aclose()
+        raise HTTPException(status_code=502, detail=f"Failed to fetch audio: {str(e)}")
+
+    resp_headers = {
+        "Content-Type": upstream.headers.get("Content-Type", "audio/mpeg"),
+        "Accept-Ranges": "bytes",
+        "Cache-Control": "public, max-age=86400",
+    }
+    if "Content-Length" in upstream.headers:
+        resp_headers["Content-Length"] = upstream.headers["Content-Length"]
+    if "Content-Range" in upstream.headers:
+        resp_headers["Content-Range"] = upstream.headers["Content-Range"]
+
+    async def generate():
+        try:
+            async for chunk in upstream.aiter_bytes(chunk_size=65536):
+                yield chunk
+        finally:
+            await upstream.aclose()
+            await client.aclose()
+
+    return StreamingResponse(
+        generate(),
+        status_code=upstream.status_code,
+        headers=resp_headers,
+    )
 
 # --- COLLECTOR (Search/Discovery) ---
 

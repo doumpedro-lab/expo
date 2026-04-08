@@ -165,6 +165,7 @@ const AudioProvider = ({ children }) => {
   const bassFilterRef = useRef(null);
   const trebleFilterRef = useRef(null);
   const analyserRef = useRef(null);
+  const webAudioReady = useRef(false);
   
   const [currentTrack, setCurrentTrack] = useState(null);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -186,58 +187,73 @@ const AudioProvider = ({ children }) => {
   const [sleepTimerRemaining, setSleepTimerRemaining] = useState(null);
   const [queue, setQueue] = useState([]);
 
-  // Initialize Web Audio API
-  const initAudioContext = useCallback(() => {
-    if (audioContextRef.current) return;
+  // Set audio element properties once
+  useEffect(() => {
+    const audio = audioRef.current;
+    audio.preload = "auto";
+    audio.crossOrigin = "anonymous";
+  }, []);
+
+  // Initialize Web Audio API - called lazily AFTER first play
+  const initWebAudio = useCallback(() => {
+    if (webAudioReady.current) return;
     
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    audioContextRef.current = new AudioCtx();
-    
-    sourceNodeRef.current = audioContextRef.current.createMediaElementSource(audioRef.current);
-    gainNodeRef.current = audioContextRef.current.createGain();
-    gainNodeRef.current.gain.value = volume;
-    
-    // Bass filter (lowshelf)
-    bassFilterRef.current = audioContextRef.current.createBiquadFilter();
-    bassFilterRef.current.type = "lowshelf";
-    bassFilterRef.current.frequency.value = 150;
-    bassFilterRef.current.gain.value = bassLevel;
-    
-    // Treble filter (highshelf)
-    trebleFilterRef.current = audioContextRef.current.createBiquadFilter();
-    trebleFilterRef.current.type = "highshelf";
-    trebleFilterRef.current.frequency.value = 4000;
-    trebleFilterRef.current.gain.value = trebleLevel;
-    
-    analyserRef.current = audioContextRef.current.createAnalyser();
-    analyserRef.current.fftSize = 64;
-    
-    // Create EQ filters (20-band)
-    eqFiltersRef.current = EQ_BANDS_32.map((band, index) => {
-      const filter = audioContextRef.current.createBiquadFilter();
-      filter.type = index === 0 ? "lowshelf" : index === EQ_BANDS_32.length - 1 ? "highshelf" : "peaking";
-      filter.frequency.value = band.freq;
-      filter.Q.value = 1.4;
-      filter.gain.value = eqGains[index] || 0;
-      return filter;
-    });
-    
-    // Connect: source -> bass -> treble -> EQ filters -> gain -> analyser -> destination
-    let lastNode = sourceNodeRef.current;
-    lastNode.connect(bassFilterRef.current);
-    lastNode = bassFilterRef.current;
-    lastNode.connect(trebleFilterRef.current);
-    lastNode = trebleFilterRef.current;
-    
-    eqFiltersRef.current.forEach(filter => {
-      lastNode.connect(filter);
-      lastNode = filter;
-    });
-    
-    lastNode.connect(gainNodeRef.current);
-    gainNodeRef.current.connect(analyserRef.current);
-    analyserRef.current.connect(audioContextRef.current.destination);
-  }, [volume, eqGains, bassLevel, trebleLevel]);
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!audioContextRef.current) {
+        audioContextRef.current = new AudioCtx();
+      }
+      
+      if (!sourceNodeRef.current) {
+        sourceNodeRef.current = audioContextRef.current.createMediaElementSource(audioRef.current);
+      }
+      
+      gainNodeRef.current = audioContextRef.current.createGain();
+      gainNodeRef.current.gain.value = volume;
+      
+      bassFilterRef.current = audioContextRef.current.createBiquadFilter();
+      bassFilterRef.current.type = "lowshelf";
+      bassFilterRef.current.frequency.value = 150;
+      bassFilterRef.current.gain.value = 0;
+      
+      trebleFilterRef.current = audioContextRef.current.createBiquadFilter();
+      trebleFilterRef.current.type = "highshelf";
+      trebleFilterRef.current.frequency.value = 4000;
+      trebleFilterRef.current.gain.value = 0;
+      
+      analyserRef.current = audioContextRef.current.createAnalyser();
+      analyserRef.current.fftSize = 64;
+      
+      eqFiltersRef.current = EQ_BANDS_32.map((band, index) => {
+        const filter = audioContextRef.current.createBiquadFilter();
+        filter.type = index === 0 ? "lowshelf" : index === EQ_BANDS_32.length - 1 ? "highshelf" : "peaking";
+        filter.frequency.value = band.freq;
+        filter.Q.value = 1.4;
+        filter.gain.value = 0;
+        return filter;
+      });
+      
+      // Connect chain: source → EQ → bass → treble → gain → analyser → destination
+      let lastNode = sourceNodeRef.current;
+      
+      eqFiltersRef.current.forEach(filter => {
+        lastNode.connect(filter);
+        lastNode = filter;
+      });
+      
+      lastNode.connect(bassFilterRef.current);
+      lastNode = bassFilterRef.current;
+      lastNode.connect(trebleFilterRef.current);
+      lastNode = trebleFilterRef.current;
+      lastNode.connect(gainNodeRef.current);
+      gainNodeRef.current.connect(analyserRef.current);
+      analyserRef.current.connect(audioContextRef.current.destination);
+      
+      webAudioReady.current = true;
+    } catch (err) {
+      console.error("Web Audio init failed:", err);
+    }
+  }, [volume]);
 
   useEffect(() => {
     const audio = audioRef.current;
@@ -246,24 +262,40 @@ const AudioProvider = ({ children }) => {
     const handleLoadedMetadata = () => setDuration(audio.duration);
     const handleEnded = () => {
       setIsPlaying(false);
-      // Gapless playback - auto play next
-      if (gaplessEnabled && queue.length > 0) {
-        const nextTrack = queue[0];
+      // Gapless playback - auto play next from queue
+      if (gaplessRef.current && queueRef.current.length > 0) {
+        const nextTrack = queueRef.current[0];
         setQueue(prev => prev.slice(1));
-        playTrack(nextTrack);
+        // Use the audio element directly for gapless transition
+        audio.src = `${API}/audio/stream/${nextTrack.id}`;
+        audio.play().then(() => {
+          setIsPlaying(true);
+          setCurrentTrack(nextTrack);
+        }).catch(console.error);
       }
+    };
+    const handleError = (e) => {
+      console.error("Audio error:", audio.error?.message || e);
     };
     
     audio.addEventListener("timeupdate", handleTimeUpdate);
     audio.addEventListener("loadedmetadata", handleLoadedMetadata);
     audio.addEventListener("ended", handleEnded);
+    audio.addEventListener("error", handleError);
     
     return () => {
       audio.removeEventListener("timeupdate", handleTimeUpdate);
       audio.removeEventListener("loadedmetadata", handleLoadedMetadata);
       audio.removeEventListener("ended", handleEnded);
+      audio.removeEventListener("error", handleError);
     };
-  }, [gaplessEnabled, queue]);
+  }, []);
+
+  // Gapless: auto-play next track from queue when current ends
+  const queueRef = useRef(queue);
+  const gaplessRef = useRef(gaplessEnabled);
+  useEffect(() => { queueRef.current = queue; }, [queue]);
+  useEffect(() => { gaplessRef.current = gaplessEnabled; }, [gaplessEnabled]);
 
   // Update EQ filter gains
   useEffect(() => {
@@ -334,42 +366,54 @@ const AudioProvider = ({ children }) => {
   const playTrack = useCallback((track) => {
     const audio = audioRef.current;
     
-    initAudioContext();
-    
-    if (audioContextRef.current?.state === "suspended") {
-      audioContextRef.current.resume();
-    }
-    
+    // Stop current playback
     audio.pause();
-    audio.currentTime = 0;
     
-    audio.src = track.audio_url;
-    audio.volume = 1;
-    if (gainNodeRef.current) {
-      // Apply ReplayGain if enabled
-      const gain = replayGainEnabled ? volume * 0.8 : volume;
-      gainNodeRef.current.gain.value = gain;
-    }
+    // Set new source - use proxy to avoid CORS issues with Web Audio API
+    audio.src = `${API}/audio/stream/${track.id}`;
+    audio.volume = webAudioReady.current ? 1 : volume;
     setCurrentTrack(track);
+    setCurrentTime(0);
+    setDuration(0);
     
-    audio.play().then(() => {
-      setIsPlaying(true);
-    }).catch((err) => {
-      console.error("Playback error:", err);
-    });
-  }, [volume, initAudioContext, replayGainEnabled]);
+    // Play immediately (within user gesture context)
+    const playPromise = audio.play();
+    if (playPromise) {
+      playPromise.then(() => {
+        setIsPlaying(true);
+        
+        // Initialize Web Audio AFTER playback started
+        if (!webAudioReady.current) {
+          initWebAudio();
+        }
+        
+        // Resume AudioContext if needed
+        if (audioContextRef.current?.state === "suspended") {
+          audioContextRef.current.resume();
+        }
+        
+        // Set volume through gain node
+        if (gainNodeRef.current) {
+          const gain = replayGainEnabled ? volume * 0.8 : volume;
+          gainNodeRef.current.gain.value = gain;
+          audio.volume = 1; // Let gain node control volume
+        }
+      }).catch((err) => {
+        console.error("Playback error:", err);
+      });
+    }
+  }, [volume, initWebAudio, replayGainEnabled]);
 
   const togglePlayPause = useCallback(() => {
     const audio = audioRef.current;
-    
-    if (audioContextRef.current?.state === "suspended") {
-      audioContextRef.current.resume();
-    }
     
     if (isPlaying) {
       audio.pause();
       setIsPlaying(false);
     } else {
+      if (audioContextRef.current?.state === "suspended") {
+        audioContextRef.current.resume();
+      }
       audio.play().then(() => setIsPlaying(true)).catch(console.error);
     }
   }, [isPlaying]);
@@ -380,9 +424,10 @@ const AudioProvider = ({ children }) => {
   }, []);
 
   const changeVolume = useCallback((vol) => {
-    if (gainNodeRef.current) {
+    if (gainNodeRef.current && webAudioReady.current) {
       const gain = replayGainEnabled ? vol * 0.8 : vol;
       gainNodeRef.current.gain.value = gain;
+      audioRef.current.volume = 1;
     } else {
       audioRef.current.volume = vol;
     }
