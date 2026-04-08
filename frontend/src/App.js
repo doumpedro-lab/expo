@@ -304,8 +304,10 @@ const AudioProvider = ({ children }) => {
   const bassFilterRef = useRef(null);
   const trebleFilterRef = useRef(null);
   const analyserRef = useRef(null);
+  const compressorRef = useRef(null);
   const webAudioReady = useRef(false);
   const [webAudioInitialized, setWebAudioInitialized] = useState(false);
+  const eqGainsRef = useRef(EQ_PRESETS.flat.gains);
   
   const [currentTrack, setCurrentTrack] = useState(null);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -328,11 +330,27 @@ const AudioProvider = ({ children }) => {
   const [queue, setQueue] = useState([]);
   const [activeDspLabel, setActiveDspLabel] = useState(null);
 
+  // Keep eqGains ref in sync (avoids useEffect re-triggers from array reference)
+  useEffect(() => { eqGainsRef.current = eqGains; }, [eqGains]);
+
   // Set audio element properties once
   useEffect(() => {
     const audio = audioRef.current;
     audio.preload = "auto";
     audio.crossOrigin = "anonymous";
+  }, []);
+
+  // Smooth param transition helper (prevents clicks/pops/distortion)
+  const smoothSet = useCallback((audioParam, value, rampTime = 0.05) => {
+    if (!audioParam || !audioContextRef.current) return;
+    try {
+      const now = audioContextRef.current.currentTime;
+      audioParam.cancelScheduledValues(now);
+      audioParam.setValueAtTime(audioParam.value, now);
+      audioParam.linearRampToValueAtTime(value, now + rampTime);
+    } catch {
+      try { audioParam.value = value; } catch { /* noop */ }
+    }
   }, []);
 
   // Initialize Web Audio API - called lazily AFTER first play
@@ -365,6 +383,14 @@ const AudioProvider = ({ children }) => {
       analyserRef.current = audioContextRef.current.createAnalyser();
       analyserRef.current.fftSize = 64;
       
+      // Compressor/Limiter — prevents clipping when DSP boosts are high
+      compressorRef.current = audioContextRef.current.createDynamicsCompressor();
+      compressorRef.current.threshold.value = -6;
+      compressorRef.current.knee.value = 12;
+      compressorRef.current.ratio.value = 8;
+      compressorRef.current.attack.value = 0.003;
+      compressorRef.current.release.value = 0.15;
+      
       eqFiltersRef.current = EQ_BANDS_32.map((band, index) => {
         const filter = audioContextRef.current.createBiquadFilter();
         filter.type = index === 0 ? "lowshelf" : index === EQ_BANDS_32.length - 1 ? "highshelf" : "peaking";
@@ -374,7 +400,7 @@ const AudioProvider = ({ children }) => {
         return filter;
       });
       
-      // Connect chain: source → EQ → bass → treble → gain → analyser → destination
+      // Chain: source → EQ bands → bass → treble → gain → compressor → analyser → destination
       let lastNode = sourceNodeRef.current;
       
       eqFiltersRef.current.forEach(filter => {
@@ -387,7 +413,8 @@ const AudioProvider = ({ children }) => {
       lastNode.connect(trebleFilterRef.current);
       lastNode = trebleFilterRef.current;
       lastNode.connect(gainNodeRef.current);
-      gainNodeRef.current.connect(analyserRef.current);
+      gainNodeRef.current.connect(compressorRef.current);
+      compressorRef.current.connect(analyserRef.current);
       analyserRef.current.connect(audioContextRef.current.destination);
       
       webAudioReady.current = true;
@@ -439,32 +466,28 @@ const AudioProvider = ({ children }) => {
   useEffect(() => { queueRef.current = queue; }, [queue]);
   useEffect(() => { gaplessRef.current = gaplessEnabled; }, [gaplessEnabled]);
 
-  // Update EQ filter gains
+  // Update EQ filter gains (smooth transitions)
   useEffect(() => {
     if (eqFiltersRef.current.length > 0 && isEqEnabled) {
       eqFiltersRef.current.forEach((filter, index) => {
         if (eqGains[index] !== undefined) {
-          filter.gain.value = eqGains[index];
+          smoothSet(filter.gain, eqGains[index]);
         }
       });
     } else if (eqFiltersRef.current.length > 0) {
       eqFiltersRef.current.forEach(filter => {
-        filter.gain.value = 0;
+        smoothSet(filter.gain, 0);
       });
     }
-  }, [eqGains, isEqEnabled]);
-
-  // Update Bass & Treble
+  }, [eqGains, isEqEnabled, smoothSet]);
+  
+  // Update Bass & Treble (smooth)
   useEffect(() => {
-    if (bassFilterRef.current) {
-      bassFilterRef.current.gain.value = bassLevel;
-    }
-    if (trebleFilterRef.current) {
-      trebleFilterRef.current.gain.value = trebleLevel;
-    }
-  }, [bassLevel, trebleLevel]);
+    if (bassFilterRef.current) smoothSet(bassFilterRef.current.gain, bassLevel);
+    if (trebleFilterRef.current) smoothSet(trebleFilterRef.current.gain, trebleLevel);
+  }, [bassLevel, trebleLevel, smoothSet]);
 
-  // AI Adaptive DSP - Apply audio processing based on mode + genre
+  // AI Adaptive DSP — Apply audio processing based on mode + track genre
   useEffect(() => {
     if (!webAudioInitialized) return;
     
@@ -478,32 +501,35 @@ const AudioProvider = ({ children }) => {
     
     if (!profile) {
       setActiveDspLabel(null);
-      if (bassFilterRef.current) bassFilterRef.current.gain.value = bassLevel;
-      if (trebleFilterRef.current) trebleFilterRef.current.gain.value = trebleLevel;
+      if (bassFilterRef.current) smoothSet(bassFilterRef.current.gain, bassLevel, 0.1);
+      if (trebleFilterRef.current) smoothSet(trebleFilterRef.current.gain, trebleLevel, 0.1);
+      if (eqFiltersRef.current.length > 0) {
+        const gains = eqGainsRef.current;
+        eqFiltersRef.current.forEach((filter, i) => {
+          smoothSet(filter.gain, isEqEnabled ? (gains[i] || 0) : 0, 0.1);
+        });
+      }
       return;
     }
     
     setActiveDspLabel(profile.label);
     
     if (bassFilterRef.current) {
-      bassFilterRef.current.gain.value = bassLevel + profile.bass;
+      smoothSet(bassFilterRef.current.gain, bassLevel + profile.bass, 0.15);
     }
     if (trebleFilterRef.current) {
-      trebleFilterRef.current.gain.value = trebleLevel + profile.treble;
+      smoothSet(trebleFilterRef.current.gain, trebleLevel + profile.treble, 0.15);
     }
     
-    if (eqFiltersRef.current.length > 0 && isEqEnabled) {
-      eqFiltersRef.current.forEach((filter, index) => {
-        const userGain = eqGains[index] || 0;
-        const dspBoost = profile.eq[index] || 0;
-        filter.gain.value = userGain + dspBoost;
-      });
-    } else if (eqFiltersRef.current.length > 0) {
-      eqFiltersRef.current.forEach((filter, index) => {
-        filter.gain.value = profile.eq[index] || 0;
+    if (eqFiltersRef.current.length > 0) {
+      const userGains = eqGainsRef.current;
+      eqFiltersRef.current.forEach((filter, i) => {
+        const base = isEqEnabled ? (userGains[i] || 0) : 0;
+        const boost = profile.eq[i] || 0;
+        smoothSet(filter.gain, base + boost, 0.15);
       });
     }
-  }, [aiDspMode, currentTrack, isEqEnabled, eqGains, bassLevel, trebleLevel, webAudioInitialized]);
+  }, [aiDspMode, currentTrack, isEqEnabled, bassLevel, trebleLevel, webAudioInitialized, smoothSet]);
 
   // Sleep Timer
   useEffect(() => {
@@ -609,13 +635,13 @@ const AudioProvider = ({ children }) => {
   const changeVolume = useCallback((vol) => {
     if (gainNodeRef.current && webAudioReady.current) {
       const gain = replayGainEnabled ? vol * 0.8 : vol;
-      gainNodeRef.current.gain.value = gain;
+      smoothSet(gainNodeRef.current.gain, gain);
       audioRef.current.volume = 1;
     } else {
       audioRef.current.volume = vol;
     }
     setVolume(vol);
-  }, [replayGainEnabled]);
+  }, [replayGainEnabled, smoothSet]);
 
   const setEqBandGain = useCallback((index, gain) => {
     setEqGains(prev => {
@@ -2151,6 +2177,7 @@ const LibraryScreen = ({ tracks, localTracks, setLocalTracks, onPlayTrack }) => 
   const [scanning, setScanning] = useState(false);
   const [scanProgress, setScanProgress] = useState({ current: 0, total: 0 });
   const fileInputRef = useRef(null);
+  const folderInputRef = useRef(null);
   
   useEffect(() => { fetchFavorites(); }, []);
   
@@ -2205,14 +2232,17 @@ const LibraryScreen = ({ tracks, localTracks, setLocalTracks, onPlayTrack }) => 
     });
   };
   
-  // Handle file selection (input or drag)
-  const handleFiles = async (files) => {
-    const audioExts = [".mp3", ".flac", ".wav", ".m4a", ".ogg", ".aac", ".wma", ".opus"];
-    const audioFiles = Array.from(files).filter(f => 
+  // Process a list of File objects
+  const processFiles = async (fileList) => {
+    const audioExts = [".mp3", ".flac", ".wav", ".m4a", ".ogg", ".aac", ".wma", ".opus", ".webm"];
+    const audioFiles = Array.from(fileList).filter(f => 
       audioExts.some(ext => f.name.toLowerCase().endsWith(ext)) || f.type.startsWith("audio/")
     );
     
-    if (audioFiles.length === 0) return;
+    if (audioFiles.length === 0) {
+      setScanning(false);
+      return;
+    }
     
     setScanning(true);
     setScanProgress({ current: 0, total: audioFiles.length });
@@ -2229,20 +2259,23 @@ const LibraryScreen = ({ tracks, localTracks, setLocalTracks, onPlayTrack }) => 
     setActiveTab("local");
   };
   
-  // Use File System Access API for folder (desktop) or fallback
-  const handleBrowse = async () => {
+  // Desktop: use showDirectoryPicker, with fallback to folder input
+  const handleScanFolder = async () => {
+    // Try File System Access API first (Chrome/Edge desktop)
     if (window.showDirectoryPicker) {
       try {
-        const dirHandle = await window.showDirectoryPicker();
+        const dirHandle = await window.showDirectoryPicker({ mode: "read" });
         const files = [];
-        const audioExts = [".mp3", ".flac", ".wav", ".m4a", ".ogg", ".aac", ".wma", ".opus"];
+        const audioExts = [".mp3", ".flac", ".wav", ".m4a", ".ogg", ".aac", ".wma", ".opus", ".webm"];
         
         const scanDir = async (handle, depth = 0) => {
-          if (depth > 3) return; // Limit recursion depth
+          if (depth > 3) return;
           for await (const entry of handle.values()) {
             if (entry.kind === "file" && audioExts.some(ext => entry.name.toLowerCase().endsWith(ext))) {
-              const file = await entry.getFile();
-              files.push(file);
+              try {
+                const file = await entry.getFile();
+                files.push(file);
+              } catch { /* skip inaccessible files */ }
             } else if (entry.kind === "directory" && depth < 3) {
               await scanDir(entry, depth + 1);
             }
@@ -2254,16 +2287,30 @@ const LibraryScreen = ({ tracks, localTracks, setLocalTracks, onPlayTrack }) => 
         await scanDir(dirHandle);
         
         if (files.length > 0) {
-          await handleFiles(files);
+          await processFiles(files);
         } else {
           setScanning(false);
         }
+        return; // Success — don't fall through
       } catch (err) {
-        if (err.name !== "AbortError") console.error(err);
-        setScanning(false);
+        if (err.name === "AbortError") { setScanning(false); return; }
+        // API failed (security, not supported, etc.) → fallback below
+        console.warn("showDirectoryPicker failed, using fallback:", err.message);
       }
-    } else {
-      fileInputRef.current?.click();
+    }
+    
+    // Fallback: use the hidden folder input (webkitdirectory)
+    if (folderInputRef.current) {
+      folderInputRef.current.value = "";
+      folderInputRef.current.click();
+    }
+  };
+  
+  // Mobile/fallback: pick individual files
+  const handlePickFiles = () => {
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+      fileInputRef.current.click();
     }
   };
   
@@ -2271,66 +2318,96 @@ const LibraryScreen = ({ tracks, localTracks, setLocalTracks, onPlayTrack }) => 
     : activeTab === "local" ? localTracks 
     : tracks;
   
-  const allTracks = [...tracks, ...localTracks];
-  
   return (
     <div className="pb-[180px] lg:pb-24">
       <h1 className="text-3xl font-orbitron font-bold tracking-wider mb-6 neon-gradient">LIBRARY</h1>
       
-      {/* Hidden file input for mobile / fallback */}
+      {/* Hidden file inputs */}
       <input 
         ref={fileInputRef}
         type="file"
         accept="audio/*"
         multiple
         className="hidden"
-        onChange={(e) => handleFiles(e.target.files)}
+        onChange={(e) => { if (e.target.files.length > 0) processFiles(e.target.files); }}
         data-testid="file-input"
       />
+      <input 
+        ref={folderInputRef}
+        type="file"
+        accept="audio/*"
+        multiple
+        className="hidden"
+        onChange={(e) => { if (e.target.files.length > 0) processFiles(e.target.files); }}
+        data-testid="folder-input"
+        {...{ webkitdirectory: "", directory: "" }}
+      />
       
-      {/* Browse button */}
-      <button
-        onClick={handleBrowse}
-        disabled={scanning}
-        data-testid="browse-files-btn"
-        className="w-full mb-6 p-4 rounded-2xl flex items-center gap-4 transition-all"
-        style={{ 
-          background: scanning 
-            ? 'linear-gradient(135deg, rgba(0, 255, 170, 0.1), rgba(255, 0, 255, 0.05))' 
-            : 'linear-gradient(135deg, rgba(0, 255, 170, 0.15), rgba(255, 0, 255, 0.1))',
-          border: '1px solid rgba(0, 255, 170, 0.3)',
-          boxShadow: '0 0 20px rgba(0, 255, 170, 0.1)',
-        }}
-      >
-        <div 
-          className="w-12 h-12 rounded-xl flex items-center justify-center shrink-0"
-          style={{ background: 'linear-gradient(135deg, #00FFAA, #00CC88)' }}
+      {/* Browse buttons */}
+      <div className="flex gap-3 mb-6 flex-col sm:flex-row">
+        {/* Scan folder button */}
+        <button
+          onClick={handleScanFolder}
+          disabled={scanning}
+          data-testid="browse-folder-btn"
+          className="flex-1 p-4 rounded-2xl flex items-center gap-4 transition-all hover:scale-[1.01] active:scale-[0.99]"
+          style={{ 
+            background: 'linear-gradient(135deg, rgba(0, 255, 170, 0.15), rgba(255, 0, 255, 0.08))',
+            border: '1px solid rgba(0, 255, 170, 0.3)',
+            boxShadow: '0 0 20px rgba(0, 255, 170, 0.1)',
+          }}
         >
-          {scanning ? (
-            <Spinner size={24} className="text-[#0A0A0F] animate-spin" />
-          ) : (
-            <FolderOpen weight="fill" size={24} className="text-[#0A0A0F]" />
-          )}
-        </div>
-        <div className="text-left flex-1">
-          <p className="text-white font-rajdhani font-bold text-base">
-            {scanning ? "SCAN EN COURS..." : "PARCOURIR MES FICHIERS"}
-          </p>
-          <p className="text-[#8A8A9A] text-xs font-rajdhani">
-            {scanning 
-              ? `${scanProgress.current} / ${scanProgress.total} fichiers analysés`
-              : "MP3, FLAC, WAV, M4A, OGG — Scanner un dossier ou choisir des fichiers"
-            }
-          </p>
-        </div>
-        {!scanning && (
-          <MagnifyingGlass size={20} className="text-[#00FFAA] shrink-0" />
-        )}
-      </button>
+          <div 
+            className="w-12 h-12 rounded-xl flex items-center justify-center shrink-0"
+            style={{ background: 'linear-gradient(135deg, #00FFAA, #00CC88)' }}
+          >
+            {scanning ? (
+              <Spinner size={24} className="text-[#0A0A0F] animate-spin" />
+            ) : (
+              <FolderOpen weight="fill" size={24} className="text-[#0A0A0F]" />
+            )}
+          </div>
+          <div className="text-left flex-1">
+            <p className="text-white font-rajdhani font-bold text-base">
+              {scanning ? "SCAN EN COURS..." : "SCANNER UN DOSSIER"}
+            </p>
+            <p className="text-[#8A8A9A] text-xs font-rajdhani">
+              {scanning 
+                ? `${scanProgress.current} / ${scanProgress.total} fichiers`
+                : "Scanne un dossier et ses sous-dossiers"
+              }
+            </p>
+          </div>
+        </button>
+        
+        {/* Pick files button */}
+        <button
+          onClick={handlePickFiles}
+          disabled={scanning}
+          data-testid="browse-files-btn"
+          className="flex-1 p-4 rounded-2xl flex items-center gap-4 transition-all hover:scale-[1.01] active:scale-[0.99]"
+          style={{ 
+            background: 'linear-gradient(135deg, rgba(255, 0, 255, 0.12), rgba(0, 255, 170, 0.06))',
+            border: '1px solid rgba(255, 0, 255, 0.3)',
+            boxShadow: '0 0 15px rgba(255, 0, 255, 0.08)',
+          }}
+        >
+          <div 
+            className="w-12 h-12 rounded-xl flex items-center justify-center shrink-0"
+            style={{ background: 'linear-gradient(135deg, #FF00FF, #CC00CC)' }}
+          >
+            <MusicNoteSimple weight="fill" size={24} className="text-white" />
+          </div>
+          <div className="text-left flex-1">
+            <p className="text-white font-rajdhani font-bold text-base">CHOISIR DES FICHIERS</p>
+            <p className="text-[#8A8A9A] text-xs font-rajdhani">MP3, FLAC, WAV, M4A, OGG, AAC</p>
+          </div>
+        </button>
+      </div>
       
       {/* Scan progress bar */}
       {scanning && scanProgress.total > 0 && (
-        <div className="mb-4 h-1 rounded-full overflow-hidden" style={{ backgroundColor: 'rgba(0, 255, 170, 0.1)' }}>
+        <div className="mb-4 h-1.5 rounded-full overflow-hidden" style={{ backgroundColor: 'rgba(0, 255, 170, 0.1)' }}>
           <div 
             className="h-full rounded-full transition-all duration-300"
             style={{ 
@@ -2385,7 +2462,7 @@ const LibraryScreen = ({ tracks, localTracks, setLocalTracks, onPlayTrack }) => 
             <>
               <FolderOpen size={48} className="mx-auto mb-4" style={{ color: '#1A1A25' }} />
               <p className="text-[#8A8A9A] font-rajdhani mb-2">Aucun fichier local</p>
-              <p className="text-[#8A8A9A]/60 text-sm font-rajdhani">Cliquez sur "Parcourir mes fichiers" pour ajouter vos musiques</p>
+              <p className="text-[#8A8A9A]/60 text-sm font-rajdhani">Utilisez les boutons ci-dessus pour ajouter vos musiques</p>
             </>
           ) : activeTab === "favorites" ? (
             <>
