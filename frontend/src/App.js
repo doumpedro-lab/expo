@@ -106,67 +106,67 @@ const AI_DSP_MODES = [
 // EQ bands: 20Hz, 32Hz, 50Hz, 80Hz, 125Hz, 200Hz, 315Hz, 500Hz, 800Hz, 1.25kHz, 2kHz, 3.15kHz, 5kHz, 8kHz, 10kHz, 12.5kHz, 14kHz, 16kHz, 18kHz, 20kHz
 const GENRE_DSP_PROFILES = {
   "Electronic": {
-    bass: 8, treble: 5,
-    eq: [10, 9, 8, 7, 5, 2, 0, -1, 0, 1, 3, 5, 6, 7, 6, 5, 4, 3, 2, 1],
+    bass: 10, treble: 7,
+    eq: [12, 11, 10, 9, 6, 3, 0, -2, -1, 1, 4, 6, 8, 9, 8, 7, 5, 4, 3, 2],
     label: "ELECTRONIC BOOST"
   },
   "Synthwave": {
-    bass: 9, treble: 6,
-    eq: [11, 10, 9, 8, 6, 3, 1, 0, -1, 0, 2, 4, 6, 7, 8, 7, 6, 5, 4, 3],
+    bass: 11, treble: 8,
+    eq: [12, 11, 10, 9, 7, 4, 1, -1, -2, 0, 3, 5, 8, 9, 10, 9, 7, 6, 5, 3],
     label: "SYNTHWAVE DRIVE"
   },
   "Hip-Hop": {
-    bass: 10, treble: 3,
-    eq: [12, 11, 10, 9, 7, 4, 1, -1, -2, -1, 1, 3, 4, 5, 4, 3, 2, 1, 0, 0],
+    bass: 12, treble: 4,
+    eq: [14, 13, 12, 11, 8, 4, 1, -2, -3, -1, 2, 4, 5, 6, 5, 4, 3, 2, 1, 0],
     label: "HIP-HOP BASS"
   },
   "Jazz": {
-    bass: 3, treble: 3,
-    eq: [2, 2, 3, 3, 2, 1, 0, 1, 2, 3, 3, 2, 2, 3, 3, 2, 1, 1, 0, 0],
+    bass: 4, treble: 5,
+    eq: [3, 3, 4, 4, 3, 2, 0, 1, 3, 4, 5, 4, 3, 4, 5, 4, 3, 2, 1, 1],
     label: "JAZZ WARMTH"
   },
   "Pop": {
-    bass: 4, treble: 4,
-    eq: [3, 3, 4, 4, 3, 1, 0, 1, 2, 3, 5, 6, 5, 4, 4, 3, 2, 2, 1, 1],
+    bass: 6, treble: 6,
+    eq: [5, 5, 6, 6, 4, 2, 0, 1, 3, 5, 7, 8, 7, 6, 5, 4, 3, 3, 2, 1],
     label: "POP CLARITY"
   },
   "Indie": {
-    bass: 3, treble: 5,
-    eq: [2, 2, 3, 3, 2, 1, 0, 1, 2, 3, 4, 5, 6, 5, 4, 4, 3, 3, 2, 1],
+    bass: 4, treble: 7,
+    eq: [3, 3, 4, 4, 3, 1, 0, 1, 3, 5, 6, 8, 9, 8, 6, 5, 4, 3, 2, 1],
     label: "INDIE PRESENCE"
   },
   "Lo-Fi": {
-    bass: 6, treble: -2,
-    eq: [5, 5, 6, 6, 5, 4, 3, 2, 1, 0, -1, -1, -2, -3, -3, -2, -2, -1, -1, 0],
+    bass: 8, treble: -3,
+    eq: [7, 7, 8, 8, 6, 5, 4, 2, 1, 0, -1, -2, -3, -4, -4, -3, -2, -2, -1, 0],
     label: "LO-FI WARM"
   },
   "Funk": {
-    bass: 7, treble: 4,
-    eq: [6, 6, 7, 7, 6, 4, 2, 1, 2, 3, 4, 5, 4, 5, 5, 4, 3, 2, 1, 1],
+    bass: 9, treble: 6,
+    eq: [8, 8, 9, 9, 7, 5, 3, 2, 3, 5, 6, 7, 6, 7, 7, 5, 4, 3, 2, 1],
     label: "FUNK GROOVE"
   },
   "Ambient": {
-    bass: 5, treble: 2,
-    eq: [5, 5, 5, 4, 4, 3, 2, 1, 0, 0, 1, 2, 2, 3, 3, 2, 2, 1, 1, 0],
+    bass: 6, treble: 4,
+    eq: [6, 6, 6, 5, 5, 4, 3, 2, 1, 1, 2, 3, 4, 5, 5, 4, 3, 2, 2, 1],
     label: "AMBIENT SPACE"
   },
   "Rock": {
-    bass: 5, treble: 5,
-    eq: [4, 4, 5, 5, 4, 3, 2, 3, 4, 5, 6, 5, 4, 5, 5, 4, 3, 3, 2, 1],
+    bass: 7, treble: 7,
+    eq: [6, 6, 7, 7, 5, 4, 3, 4, 5, 7, 8, 7, 6, 7, 7, 6, 5, 4, 3, 2],
     label: "ROCK PUNCH"
   },
   "Classical": {
-    bass: 1, treble: 2,
-    eq: [1, 1, 1, 1, 1, 0, 0, 1, 1, 2, 2, 2, 2, 3, 2, 2, 1, 1, 1, 0],
+    bass: 2, treble: 4,
+    eq: [2, 2, 2, 2, 2, 1, 0, 1, 2, 3, 4, 4, 3, 4, 4, 3, 2, 2, 1, 1],
     label: "CLASSICAL FIDELITY"
   },
 };
 
 // Fixed DSP profiles for non-adaptive modes
 const DSP_FIXED_PROFILES = {
-  night: { bass: -6, treble: -3, eq: [-4, -3, -3, -2, -1, 0, 0, 0, 0, 0, -1, -1, -2, -2, -3, -3, -3, -2, -2, -1], label: "NIGHT MODE" },
-  clarity: { bass: -2, treble: 6, eq: [-2, -2, -1, -1, 0, -2, -3, -1, 1, 3, 5, 7, 6, 5, 4, 3, 2, 2, 1, 1], label: "CLARITY+" },
-  immersive: { bass: 8, treble: 5, eq: [8, 8, 7, 6, 5, 3, 1, 0, -1, 0, 2, 3, 4, 5, 6, 5, 4, 4, 3, 2], label: "IMMERSIVE 3D" },
+  night: { bass: -4, treble: -2, eq: [-3, -2, -2, -1, -1, 0, 0, 0, 0, 0, -1, -1, -2, -2, -2, -2, -2, -2, -1, -1], label: "NIGHT MODE" },
+  clarity: { bass: -1, treble: 8, eq: [-1, -1, -1, 0, 0, -3, -4, -1, 2, 5, 7, 9, 8, 7, 6, 5, 3, 3, 2, 1], label: "CLARITY+" },
+  immersive: { bass: 10, treble: 7, eq: [10, 10, 9, 8, 6, 4, 2, 0, -1, 1, 3, 5, 6, 7, 8, 7, 5, 5, 4, 3], label: "IMMERSIVE 3D" },
   off: null,
 };
 
@@ -340,8 +340,8 @@ const AudioProvider = ({ children }) => {
     audio.crossOrigin = "anonymous";
   }, []);
 
-  // Smooth param transition helper (prevents clicks/pops/distortion)
-  const smoothSet = useCallback((audioParam, value, rampTime = 0.05) => {
+  // Smooth param transition helper (prevents clicks/pops)
+  const smoothSet = useCallback((audioParam, value, rampTime = 0.03) => {
     if (!audioParam || !audioContextRef.current) return;
     try {
       const now = audioContextRef.current.currentTime;
@@ -383,13 +383,13 @@ const AudioProvider = ({ children }) => {
       analyserRef.current = audioContextRef.current.createAnalyser();
       analyserRef.current.fftSize = 64;
       
-      // Compressor/Limiter — prevents clipping when DSP boosts are high
+      // Safety limiter only — prevents digital clipping without crushing dynamics
       compressorRef.current = audioContextRef.current.createDynamicsCompressor();
-      compressorRef.current.threshold.value = -6;
-      compressorRef.current.knee.value = 12;
-      compressorRef.current.ratio.value = 8;
-      compressorRef.current.attack.value = 0.003;
-      compressorRef.current.release.value = 0.15;
+      compressorRef.current.threshold.value = -2;    // Only clip protection (nearly 0dBFS)
+      compressorRef.current.knee.value = 0;           // Hard knee = transparent until threshold
+      compressorRef.current.ratio.value = 20;          // Brick-wall limiter above threshold
+      compressorRef.current.attack.value = 0.001;     // Ultra-fast attack (1ms)
+      compressorRef.current.release.value = 0.05;     // Fast release to preserve transients
       
       eqFiltersRef.current = EQ_BANDS_32.map((band, index) => {
         const filter = audioContextRef.current.createBiquadFilter();
@@ -501,12 +501,12 @@ const AudioProvider = ({ children }) => {
     
     if (!profile) {
       setActiveDspLabel(null);
-      if (bassFilterRef.current) smoothSet(bassFilterRef.current.gain, bassLevel, 0.1);
-      if (trebleFilterRef.current) smoothSet(trebleFilterRef.current.gain, trebleLevel, 0.1);
+      if (bassFilterRef.current) smoothSet(bassFilterRef.current.gain, bassLevel, 0.05);
+      if (trebleFilterRef.current) smoothSet(trebleFilterRef.current.gain, trebleLevel, 0.05);
       if (eqFiltersRef.current.length > 0) {
         const gains = eqGainsRef.current;
         eqFiltersRef.current.forEach((filter, i) => {
-          smoothSet(filter.gain, isEqEnabled ? (gains[i] || 0) : 0, 0.1);
+          smoothSet(filter.gain, isEqEnabled ? (gains[i] || 0) : 0, 0.05);
         });
       }
       return;
@@ -515,10 +515,10 @@ const AudioProvider = ({ children }) => {
     setActiveDspLabel(profile.label);
     
     if (bassFilterRef.current) {
-      smoothSet(bassFilterRef.current.gain, bassLevel + profile.bass, 0.15);
+      smoothSet(bassFilterRef.current.gain, bassLevel + profile.bass, 0.08);
     }
     if (trebleFilterRef.current) {
-      smoothSet(trebleFilterRef.current.gain, trebleLevel + profile.treble, 0.15);
+      smoothSet(trebleFilterRef.current.gain, trebleLevel + profile.treble, 0.08);
     }
     
     if (eqFiltersRef.current.length > 0) {
@@ -526,7 +526,7 @@ const AudioProvider = ({ children }) => {
       eqFiltersRef.current.forEach((filter, i) => {
         const base = isEqEnabled ? (userGains[i] || 0) : 0;
         const boost = profile.eq[i] || 0;
-        smoothSet(filter.gain, base + boost, 0.15);
+        smoothSet(filter.gain, base + boost, 0.08);
       });
     }
   }, [aiDspMode, currentTrack, isEqEnabled, bassLevel, trebleLevel, webAudioInitialized, smoothSet]);
@@ -1280,10 +1280,10 @@ const Equalizer = ({ onClose }) => {
                 </div>
                 <p className="text-[#8A8A9A] text-xs font-rajdhani">
                   {aiDspMode === "adaptive" && currentTrack?.genre
-                    ? `Profil optimisé pour le genre ${currentTrack.genre}. Bass ${GENRE_DSP_PROFILES[currentTrack.genre]?.bass > 0 ? '+' : ''}${GENRE_DSP_PROFILES[currentTrack.genre]?.bass || 0}dB, Treble ${GENRE_DSP_PROFILES[currentTrack.genre]?.treble > 0 ? '+' : ''}${GENRE_DSP_PROFILES[currentTrack.genre]?.treble || 0}dB, courbe EQ 20 bandes appliquée.`
-                    : aiDspMode === "night" ? "Bass -6dB, Treble -3dB. Son adouci pour protéger vos oreilles."
-                    : aiDspMode === "clarity" ? "Voix +7dB, Mids nettoyés -3dB. Paroles plus claires."
-                    : aiDspMode === "immersive" ? "Sub-bass +8dB, Treble +5dB. Son large et profond."
+                    ? `Profil ${currentTrack.genre} actif. Sub-bass ${GENRE_DSP_PROFILES[currentTrack.genre]?.bass > 0 ? '+' : ''}${GENRE_DSP_PROFILES[currentTrack.genre]?.bass || 0}dB, Brillance ${GENRE_DSP_PROFILES[currentTrack.genre]?.treble > 0 ? '+' : ''}${GENRE_DSP_PROFILES[currentTrack.genre]?.treble || 0}dB + courbe EQ 20 bandes.`
+                    : aiDspMode === "night" ? "Bass -4dB, Treble -2dB. Son adouci pour protéger vos oreilles la nuit."
+                    : aiDspMode === "clarity" ? "Voix +9dB (2-5kHz), Mid-cut -4dB (315Hz). Paroles ultra-claires."
+                    : aiDspMode === "immersive" ? "Sub-bass +10dB (20-80Hz), Brillance +7dB (8-16kHz). Son large et profond."
                     : "IA active sur le traitement audio."}
                 </p>
               </div>
