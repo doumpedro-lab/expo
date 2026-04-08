@@ -4,8 +4,8 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
+  ScrollView,
   Dimensions,
-  Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -15,7 +15,6 @@ import { useAudio } from '../../src/contexts/AudioContext';
 import { LinearGradient } from 'expo-linear-gradient';
 import PlayerControls from '../../src/components/PlayerControls';
 import WaveformSeekbar from '../../src/components/WaveformSeekbar';
-import NebulaVisualizer from '../../src/components/NebulaVisualizer';
 import AlbumArtwork from '../../src/components/AlbumArtwork';
 import Animated, {
   useAnimatedStyle,
@@ -23,12 +22,11 @@ import Animated, {
   withTiming,
   useSharedValue,
   withSequence,
-  Easing,
 } from 'react-native-reanimated';
 import { useEffect } from 'react';
 
-const { width, height } = Dimensions.get('window');
-const ARTWORK_SIZE = width * 0.7;
+const { width } = Dimensions.get('window');
+const ARTWORK_SIZE = width - 80;
 
 export default function PlayerTabScreen() {
   const { colors } = useTheme();
@@ -39,399 +37,292 @@ export default function PlayerTabScreen() {
     isLoading,
     position,
     duration,
-    volume,
     togglePlayPause,
     seekTo,
     skipNext,
     skipPrevious,
-    setVolume,
     repeatMode,
     setRepeatMode,
     shuffle,
     setShuffle,
   } = useAudio();
 
-  // Artwork animations
-  const rotation = useSharedValue(0);
   const scale = useSharedValue(1);
-  const glowOpacity = useSharedValue(0.3);
+  const glowOpacity = useSharedValue(0.2);
 
   useEffect(() => {
     if (isPlaying) {
-      rotation.value = withRepeat(
-        withTiming(rotation.value + 360, {
-          duration: 30000,
-          easing: Easing.linear,
-        }),
-        -1,
-        false
-      );
       scale.value = withRepeat(
         withSequence(
-          withTiming(1.03, { duration: 2000 }),
-          withTiming(1, { duration: 2000 })
+          withTiming(1.02, { duration: 2500 }),
+          withTiming(1, { duration: 2500 })
         ),
-        -1,
-        true
+        -1, true
       );
       glowOpacity.value = withRepeat(
         withSequence(
-          withTiming(0.6, { duration: 1500 }),
-          withTiming(0.3, { duration: 1500 })
+          withTiming(0.7, { duration: 1500 }),
+          withTiming(0.2, { duration: 1500 })
         ),
-        -1,
-        true
+        -1, true
       );
     } else {
-      rotation.value = withTiming(rotation.value);
       scale.value = withTiming(1);
-      glowOpacity.value = withTiming(0.3);
+      glowOpacity.value = withTiming(0.15);
     }
   }, [isPlaying]);
 
-  const artworkStyle = useAnimatedStyle(() => ({
-    transform: [
-      { rotate: `${rotation.value}deg` },
-      { scale: scale.value },
-    ],
+  const artworkAnim = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
   }));
-
-  const glowStyle = useAnimatedStyle(() => ({
+  const glowAnim = useAnimatedStyle(() => ({
     opacity: glowOpacity.value,
   }));
 
-  const formatTime = (seconds: number) => {
-    const mins = Math.floor(seconds / 60);
-    const secs = Math.floor(seconds % 60);
-    return `${mins}:${secs.toString().padStart(2, '0')}`;
+  const fmt = (s: number) => {
+    const m = Math.floor(s / 60);
+    const sec = Math.floor(s % 60);
+    return `${m}:${sec.toString().padStart(2, '0')}`;
   };
 
   if (!currentTrack) {
     return (
       <SafeAreaView style={[styles.container, { backgroundColor: NIDALUM_COLORS.background }]}>
-        <LinearGradient
-          colors={[colors.primary + '20', 'transparent']}
-          style={styles.gradient}
-        />
-        <View style={styles.noTrack}>
-          <View style={[styles.noTrackIcon, { backgroundColor: NIDALUM_COLORS.surface }]}>
-            <Ionicons name="musical-notes" size={64} color={colors.primary} />
+        <LinearGradient colors={[colors.primary + '25', 'transparent']} style={styles.gradient} />
+        <View style={styles.emptyState}>
+          <View style={[styles.emptyIcon, { backgroundColor: NIDALUM_COLORS.surface }]}>
+            <Ionicons name="musical-notes" size={56} color={colors.primary} />
           </View>
-          <Text style={[styles.noTrackTitle, { color: colors.text }]}>No Track Playing</Text>
-          <Text style={[styles.noTrackSubtitle, { color: colors.textSecondary }]}>
-            Select a track from your library to start playing
+          <Text style={[styles.emptyTitle, { color: colors.text }]}>Aucun morceau</Text>
+          <Text style={[styles.emptySubtitle, { color: colors.textSecondary }]}>
+            Sélectionnez un titre depuis la bibliothèque
           </Text>
           <TouchableOpacity
-            style={[
-              styles.goToLibraryButton,
-              { 
-                backgroundColor: colors.primary,
-                shadowColor: colors.primary,
-                shadowOffset: { width: 0, height: 0 },
-                shadowOpacity: 0.5,
-                shadowRadius: 16,
-                elevation: 10,
-              },
-            ]}
+            style={[styles.emptyBtn, { backgroundColor: colors.primary }]}
             onPress={() => router.push('/(tabs)/')}
           >
-            <Ionicons name="library" size={20} color={NIDALUM_COLORS.background} />
-            <Text style={[styles.goToLibraryText, { color: NIDALUM_COLORS.background }]}>
-              Go to Library
-            </Text>
+            <Ionicons name="library" size={18} color={NIDALUM_COLORS.background} />
+            <Text style={styles.emptyBtnText}>Bibliothèque</Text>
           </TouchableOpacity>
         </View>
       </SafeAreaView>
     );
   }
 
+  // Quick-action buttons (same card style as IA Studio capabilities)
+  const ACTIONS = [
+    { id: 'fav', icon: 'heart-outline', label: 'Favoris', color: '#FF4466' },
+    { id: 'eq', icon: 'options', label: 'Equalizer', color: colors.primary },
+    { id: 'lyrics', icon: 'text', label: 'Paroles', color: NIDALUM_COLORS.secondary },
+    { id: 'queue', icon: 'list', label: 'File', color: '#00AAFF' },
+  ];
+
   return (
     <View style={[styles.container, { backgroundColor: NIDALUM_COLORS.background }]}>
-      {/* Background blur effect */}
       <LinearGradient
-        colors={[colors.primary + '30', NIDALUM_COLORS.secondary + '10', NIDALUM_COLORS.background]}
+        colors={[colors.primary + '25', NIDALUM_COLORS.secondary + '08', 'transparent']}
         style={styles.gradient}
       />
-      
-      {/* Nebula Visualizer */}
-      <NebulaVisualizer isPlaying={isPlaying} color={colors.primary} />
 
-      <SafeAreaView style={styles.safeArea}>
-        {/* Top Bar - NIDALUM Branding */}
-        <View style={styles.topBar}>
-          <View style={styles.topBarLeft}>
+      <SafeAreaView style={styles.safe}>
+        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scroll}>
+
+          {/* Header — same pattern as IA Studio */}
+          <View style={styles.header}>
+            <View style={[styles.headerIcon, { backgroundColor: colors.primary + '20' }]}>
+              <Ionicons name="play" size={28} color={colors.primary} />
+            </View>
             <Text style={[styles.brandName, { color: colors.primary }]}>NIDALUM</Text>
-            <View style={styles.nowPlayingBadge}>
-              <Ionicons name="disc" size={10} color={NIDALUM_COLORS.secondary} />
-              <Text style={[styles.nowPlayingText, { color: NIDALUM_COLORS.secondary }]}>NOW PLAYING</Text>
+            <Text style={[styles.headerTitle, { color: colors.text }]}>Player</Text>
+            <Text style={[styles.headerSub, { color: colors.textSecondary }]}>
+              Lecture en cours
+            </Text>
+          </View>
+
+          {/* Artwork Card */}
+          <View style={styles.section}>
+            <View style={[styles.artworkCard, { backgroundColor: NIDALUM_COLORS.surface }]}>
+              <View style={styles.artworkCenter}>
+                <Animated.View style={[styles.artworkGlow, { backgroundColor: colors.primary }, glowAnim]} />
+                <Animated.View style={[styles.artworkInner, artworkAnim]}>
+                  <AlbumArtwork
+                    size={ARTWORK_SIZE}
+                    title={currentTrack.title}
+                    artist={currentTrack.artist}
+                    genre={currentTrack.genre}
+                    mood={currentTrack.mood}
+                    primaryColor={colors.primary}
+                  />
+                </Animated.View>
+              </View>
             </View>
           </View>
-          <View style={styles.topBarRight}>
-            <TouchableOpacity style={styles.topBarButton}>
-              <Ionicons name="sparkles" size={22} color={NIDALUM_COLORS.secondary} />
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.topBarButton}>
-              <Ionicons name="timer-outline" size={22} color={colors.textSecondary} />
-            </TouchableOpacity>
-          </View>
-        </View>
 
-        {/* Album Artwork */}
-        <View style={styles.artworkContainer}>
-          <Animated.View style={[styles.artworkGlow, { backgroundColor: colors.primary }, glowStyle]} />
-          <Animated.View style={[styles.artworkWrapper, artworkStyle]}>
-            <AlbumArtwork
-              size={ARTWORK_SIZE}
-              title={currentTrack.title}
-              artist={currentTrack.artist}
-              genre={currentTrack.genre}
-              mood={currentTrack.mood}
+          {/* Track Info Card — same card style as IA Studio capCard */}
+          <View style={styles.section}>
+            <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>PISTE EN COURS</Text>
+            <View style={[styles.infoCard, { backgroundColor: NIDALUM_COLORS.surface }]}>
+              <View style={styles.infoRow}>
+                <View style={[styles.infoIcon, { backgroundColor: NIDALUM_COLORS.secondary + '20' }]}>
+                  <Ionicons name="disc" size={24} color={NIDALUM_COLORS.secondary} />
+                </View>
+                <View style={styles.infoText}>
+                  <Text style={[styles.trackTitle, { color: colors.text }]} numberOfLines={1}>
+                    {currentTrack.title}
+                  </Text>
+                  <Text style={[styles.trackArtist, { color: colors.textSecondary }]} numberOfLines={1}>
+                    {currentTrack.artist} • {currentTrack.album || 'Album inconnu'}
+                  </Text>
+                </View>
+                {currentTrack.mood && (
+                  <View style={[styles.moodPill, { backgroundColor: colors.primary + '20' }]}>
+                    <Text style={[styles.moodPillText, { color: colors.primary }]}>
+                      {currentTrack.mood.toUpperCase()}
+                    </Text>
+                  </View>
+                )}
+              </View>
+            </View>
+          </View>
+
+          {/* Seekbar Card */}
+          <View style={styles.section}>
+            <View style={[styles.seekCard, { backgroundColor: NIDALUM_COLORS.surface }]}>
+              <WaveformSeekbar
+                position={position}
+                duration={duration}
+                onSeek={seekTo}
+                primaryColor={colors.primary}
+                secondaryColor={NIDALUM_COLORS.secondary}
+              />
+              <View style={styles.timeRow}>
+                <Text style={[styles.timeText, { color: colors.textSecondary }]}>{fmt(position)}</Text>
+                <Text style={[styles.timeText, { color: colors.textSecondary }]}>{fmt(duration)}</Text>
+              </View>
+            </View>
+          </View>
+
+          {/* Controls */}
+          <View style={styles.controlsWrap}>
+            <PlayerControls
+              isPlaying={isPlaying}
+              isLoading={isLoading}
+              onPlayPause={togglePlayPause}
+              onNext={skipNext}
+              onPrevious={skipPrevious}
+              repeatMode={repeatMode}
+              onRepeatToggle={() => {
+                const modes: Array<'off' | 'one' | 'all'> = ['off', 'one', 'all'];
+                const idx = modes.indexOf(repeatMode);
+                setRepeatMode(modes[(idx + 1) % modes.length]);
+              }}
+              shuffle={shuffle}
+              onShuffleToggle={() => setShuffle(!shuffle)}
               primaryColor={colors.primary}
             />
-          </Animated.View>
-        </View>
-
-        {/* Track Info */}
-        <View style={styles.trackInfo}>
-          <Text style={[styles.trackTitle, { color: colors.text }]} numberOfLines={1}>
-            {currentTrack.title}
-          </Text>
-          <Text style={[styles.trackArtist, { color: colors.textSecondary }]} numberOfLines={1}>
-            {currentTrack.artist} • {currentTrack.album || 'Unknown Album'}
-          </Text>
-          {currentTrack.mood && (
-            <View style={[styles.moodBadge, { backgroundColor: NIDALUM_COLORS.surface }]}>
-              <Ionicons name="analytics" size={12} color={NIDALUM_COLORS.secondary} />
-              <Text style={[styles.moodText, { color: NIDALUM_COLORS.secondary }]}>
-                {currentTrack.mood} • {currentTrack.tempo || '---'} BPM
-              </Text>
-            </View>
-          )}
-        </View>
-
-        {/* Waveform Seekbar */}
-        <View style={styles.seekbarContainer}>
-          <WaveformSeekbar
-            position={position}
-            duration={duration}
-            onSeek={seekTo}
-            primaryColor={colors.primary}
-            secondaryColor={NIDALUM_COLORS.secondary}
-          />
-          <View style={styles.timeContainer}>
-            <Text style={[styles.timeText, { color: colors.textSecondary }]}>
-              {formatTime(position)}
-            </Text>
-            <Text style={[styles.timeText, { color: colors.textSecondary }]}>
-              {formatTime(duration)}
-            </Text>
           </View>
-        </View>
 
-        {/* Player Controls */}
-        <PlayerControls
-          isPlaying={isPlaying}
-          isLoading={isLoading}
-          onPlayPause={togglePlayPause}
-          onNext={skipNext}
-          onPrevious={skipPrevious}
-          repeatMode={repeatMode}
-          onRepeatToggle={() => {
-            const modes: Array<'off' | 'one' | 'all'> = ['off', 'one', 'all'];
-            const idx = modes.indexOf(repeatMode);
-            setRepeatMode(modes[(idx + 1) % modes.length]);
-          }}
-          shuffle={shuffle}
-          onShuffleToggle={() => setShuffle(!shuffle)}
-          primaryColor={colors.primary}
-        />
+          {/* Quick Actions — IA Studio card style */}
+          <View style={styles.section}>
+            <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>ACTIONS RAPIDES</Text>
+            {ACTIONS.map((a) => (
+              <TouchableOpacity
+                key={a.id}
+                style={[styles.actionCard, { backgroundColor: NIDALUM_COLORS.surface }]}
+                onPress={() => {
+                  if (a.id === 'eq') router.push('/equalizer');
+                }}
+                activeOpacity={0.7}
+              >
+                <View style={[styles.actionIcon, { backgroundColor: a.color + '20' }]}>
+                  <Ionicons name={a.icon as any} size={22} color={a.color} />
+                </View>
+                <Text style={[styles.actionLabel, { color: colors.text }]}>{a.label}</Text>
+                <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
+              </TouchableOpacity>
+            ))}
+          </View>
 
-        {/* Bottom Actions */}
-        <View style={styles.bottomActions}>
-          <TouchableOpacity style={styles.actionButton}>
-            <Ionicons name="heart-outline" size={24} color={colors.textSecondary} />
-            <Text style={[styles.actionText, { color: colors.textSecondary }]}>Favorite</Text>
-          </TouchableOpacity>
-          <TouchableOpacity 
-            style={styles.actionButton}
-            onPress={() => router.push('/equalizer')}
-          >
-            <Ionicons name="options" size={24} color={colors.textSecondary} />
-            <Text style={[styles.actionText, { color: colors.textSecondary }]}>EQ</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.actionButton}>
-            <Ionicons name="text" size={24} color={colors.textSecondary} />
-            <Text style={[styles.actionText, { color: colors.textSecondary }]}>Lyrics</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={styles.actionButton}>
-            <Ionicons name="list" size={24} color={colors.textSecondary} />
-            <Text style={[styles.actionText, { color: colors.textSecondary }]}>Queue</Text>
-          </TouchableOpacity>
-        </View>
+          <View style={{ height: 120 }} />
+        </ScrollView>
       </SafeAreaView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
+  container: { flex: 1 },
+  gradient: { position: 'absolute', top: 0, left: 0, right: 0, height: 350 },
+  safe: { flex: 1 },
+  scroll: { paddingBottom: 40 },
+
+  /* Header — mirrors IA Studio */
+  header: { alignItems: 'center', paddingTop: 16, paddingBottom: 20 },
+  headerIcon: {
+    width: 56, height: 56, borderRadius: 18,
+    alignItems: 'center', justifyContent: 'center', marginBottom: 12,
   },
-  gradient: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: height * 0.7,
-  },
-  safeArea: {
-    flex: 1,
-  },
-  topBar: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingTop: 8,
-    paddingBottom: 12,
-  },
-  topBarLeft: {
-    flexDirection: 'column',
-    gap: 2,
-  },
-  brandName: {
-    fontSize: 24,
-    fontWeight: '900',
-    letterSpacing: 4,
-  },
-  nowPlayingBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  nowPlayingText: {
-    fontSize: 9,
-    fontWeight: '800',
-    letterSpacing: 2,
-  },
-  topBarRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  topBarButton: {
-    padding: 8,
-  },
-  artworkContainer: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginVertical: 20,
-  },
+  brandName: { fontSize: 14, fontWeight: '900', letterSpacing: 4, marginBottom: 4 },
+  headerTitle: { fontSize: 28, fontWeight: '800' },
+  headerSub: { fontSize: 13, marginTop: 4 },
+
+  /* Section */
+  section: { paddingHorizontal: 20, marginBottom: 16 },
+  sectionLabel: { fontSize: 11, fontWeight: '700', letterSpacing: 1.5, marginBottom: 10 },
+
+  /* Artwork Card */
+  artworkCard: { borderRadius: 16, padding: 16, alignItems: 'center' },
+  artworkCenter: { alignItems: 'center', justifyContent: 'center', position: 'relative' },
   artworkGlow: {
     position: 'absolute',
-    width: ARTWORK_SIZE + 40,
-    height: ARTWORK_SIZE + 40,
-    borderRadius: (ARTWORK_SIZE + 40) / 2,
-    opacity: 0.3,
+    width: ARTWORK_SIZE + 30, height: ARTWORK_SIZE + 30,
+    borderRadius: (ARTWORK_SIZE + 30) / 2,
   },
-  artworkWrapper: {
-    borderRadius: ARTWORK_SIZE * 0.08,
-    overflow: 'hidden',
+  artworkInner: { borderRadius: ARTWORK_SIZE * 0.08, overflow: 'hidden' },
+
+  /* Info Card — same as capCard */
+  infoCard: { borderRadius: 16, overflow: 'hidden' },
+  infoRow: { flexDirection: 'row', alignItems: 'center', padding: 16 },
+  infoIcon: {
+    width: 48, height: 48, borderRadius: 14,
+    alignItems: 'center', justifyContent: 'center',
   },
-  trackInfo: {
-    alignItems: 'center',
-    paddingHorizontal: 32,
-    marginBottom: 24,
+  infoText: { flex: 1, marginLeft: 14 },
+  trackTitle: { fontSize: 16, fontWeight: '800' },
+  trackArtist: { fontSize: 13, marginTop: 2 },
+  moodPill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 },
+  moodPillText: { fontSize: 10, fontWeight: '800', letterSpacing: 1 },
+
+  /* Seekbar Card */
+  seekCard: { borderRadius: 16, padding: 16 },
+  timeRow: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 },
+  timeText: { fontSize: 12, fontWeight: '600' },
+
+  /* Controls */
+  controlsWrap: { paddingHorizontal: 20, marginBottom: 16 },
+
+  /* Action Cards — same as capCard */
+  actionCard: {
+    flexDirection: 'row', alignItems: 'center',
+    borderRadius: 16, padding: 16, marginBottom: 10,
   },
-  trackTitle: {
-    fontSize: 22,
-    fontWeight: '800',
-    textAlign: 'center',
-    letterSpacing: -0.5,
+  actionIcon: {
+    width: 48, height: 48, borderRadius: 14,
+    alignItems: 'center', justifyContent: 'center',
   },
-  trackArtist: {
-    fontSize: 15,
-    marginTop: 6,
-    fontWeight: '500',
+  actionLabel: { flex: 1, marginLeft: 14, fontSize: 15, fontWeight: '800' },
+
+  /* Empty */
+  emptyState: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32 },
+  emptyIcon: {
+    width: 120, height: 120, borderRadius: 36,
+    alignItems: 'center', justifyContent: 'center', marginBottom: 20,
   },
-  moodBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
-    marginTop: 12,
+  emptyTitle: { fontSize: 22, fontWeight: '800', marginBottom: 8 },
+  emptySubtitle: { fontSize: 14, textAlign: 'center', marginBottom: 28 },
+  emptyBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: 10,
+    paddingHorizontal: 24, paddingVertical: 14, borderRadius: 28,
   },
-  moodText: {
-    fontSize: 11,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  seekbarContainer: {
-    paddingHorizontal: 24,
-    marginBottom: 20,
-  },
-  timeContainer: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginTop: 8,
-  },
-  timeText: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  bottomActions: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    paddingHorizontal: 32,
-    marginTop: 'auto',
-    paddingBottom: 16,
-  },
-  actionButton: {
-    alignItems: 'center',
-    gap: 4,
-  },
-  actionText: {
-    fontSize: 10,
-    fontWeight: '600',
-    textTransform: 'uppercase',
-  },
-  noTrack: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 32,
-  },
-  noTrackIcon: {
-    width: 140,
-    height: 140,
-    borderRadius: 70,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 24,
-  },
-  noTrackTitle: {
-    fontSize: 22,
-    fontWeight: '800',
-    marginBottom: 8,
-  },
-  noTrackSubtitle: {
-    fontSize: 15,
-    textAlign: 'center',
-    marginBottom: 32,
-  },
-  goToLibraryButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    paddingHorizontal: 24,
-    paddingVertical: 14,
-    borderRadius: 28,
-  },
-  goToLibraryText: {
-    fontSize: 15,
-    fontWeight: '700',
-  },
+  emptyBtnText: { fontSize: 15, fontWeight: '800', color: NIDALUM_COLORS.background },
 });

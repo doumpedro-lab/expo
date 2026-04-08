@@ -16,8 +16,6 @@ import { useAudio } from '../../src/contexts/AudioContext';
 import { useLicense } from '../../src/contexts/LicenseContext';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import LifetimeBadge from '../../src/components/LifetimeBadge';
-import TrialBadge from '../../src/components/TrialBadge';
 import Animated, {
   useAnimatedStyle,
   withRepeat,
@@ -29,398 +27,266 @@ import Animated, {
 export default function SettingsScreen() {
   const { colors, theme, setTheme, accentColor, setAccentColor } = useTheme();
   const { settings, updateSettings } = useAudio();
-  const { 
-    isLifetimePurchased, 
-    isTrialActive, 
-    trialDaysRemaining, 
+  const {
+    isLifetimePurchased,
+    isTrialActive,
+    trialDaysRemaining,
     purchaseLifetime,
-    lifetimePrice 
+    lifetimePrice,
   } = useLicense();
   const [isPurchasing, setIsPurchasing] = useState(false);
 
-  // Neon glow animation for purchase button
-  const btnGlow = useSharedValue(0.4);
+  // Glow pulse — same rhythm as IA Studio DSP card
+  const btnGlow = useSharedValue(0.3);
   const priceScale = useSharedValue(1);
 
   useEffect(() => {
     if (!isLifetimePurchased) {
       btnGlow.value = withRepeat(
-        withSequence(
-          withTiming(0.9, { duration: 1200 }),
-          withTiming(0.4, { duration: 1200 })
-        ),
-        -1,
-        true
+        withSequence(withTiming(0.8, { duration: 1000 }), withTiming(0.3, { duration: 1000 })),
+        -1, true
       );
       priceScale.value = withRepeat(
-        withSequence(
-          withTiming(1.05, { duration: 2000 }),
-          withTiming(1, { duration: 2000 })
-        ),
-        -1,
-        true
+        withSequence(withTiming(1.04, { duration: 2200 }), withTiming(1, { duration: 2200 })),
+        -1, true
       );
     }
   }, [isLifetimePurchased]);
 
-  const btnGlowStyle = useAnimatedStyle(() => ({
-    opacity: btnGlow.value,
-  }));
-
-  const priceAnimStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: priceScale.value }],
-  }));
+  const glowStyle = useAnimatedStyle(() => ({ opacity: btnGlow.value }));
+  const priceAnim = useAnimatedStyle(() => ({ transform: [{ scale: priceScale.value }] }));
 
   const handlePurchase = async () => {
     setIsPurchasing(true);
     try {
       await purchaseLifetime();
-      Alert.alert(
-        '🎉 Merci !',
-        'Accès à vie activé. Profitez de NIDALUM sans limites !',
-        [{ text: 'OK' }]
-      );
-    } catch (error) {
-      Alert.alert('Erreur', 'Échec de l\'achat. Veuillez réessayer.');
+      Alert.alert('Merci !', 'Accès à vie activé. Profitez de NIDALUM sans limites !');
+    } catch {
+      Alert.alert('Erreur', "Échec de l'achat. Veuillez réessayer.");
     }
     setIsPurchasing(false);
   };
 
-  const SettingRow = ({
-    icon,
-    title,
-    subtitle,
-    onPress,
-    rightComponent,
-  }: {
-    icon: string;
-    title: string;
-    subtitle?: string;
-    onPress?: () => void;
-    rightComponent?: React.ReactNode;
-  }) => (
-    <TouchableOpacity
-      style={[styles.settingRow, { borderBottomColor: NIDALUM_COLORS.border }]}
-      onPress={onPress}
-      disabled={!onPress}
-    >
-      <View style={[styles.iconContainer, { backgroundColor: colors.primary + '20' }]}>
-        <Ionicons name={icon as any} size={20} color={colors.primary} />
-      </View>
-      <View style={styles.settingInfo}>
-        <Text style={[styles.settingTitle, { color: colors.text }]}>{title}</Text>
-        {subtitle && (
-          <Text style={[styles.settingSubtitle, { color: colors.textSecondary }]}>
-            {subtitle}
-          </Text>
-        )}
-      </View>
-      {rightComponent || (
-        <Ionicons name="chevron-forward" size={20} color={colors.textSecondary} />
-      )}
-    </TouchableOpacity>
-  );
+  // Benefits list for purchase card
+  const BENEFITS = [
+    { icon: 'card', text: 'Paiement unique — Sans abonnement', color: colors.primary },
+    { icon: 'sparkles', text: 'Toutes les fonctionnalités IA incluses', color: NIDALUM_COLORS.secondary },
+    { icon: 'refresh', text: 'Mises à jour gratuites à vie', color: '#00AAFF' },
+  ];
 
-  const ColorOption = ({ color, selected }: { color: string; selected: boolean }) => (
+  // Settings groups — same card style as IA Studio capabilities
+  const APPEARANCE_ROWS = [
+    {
+      icon: 'moon', title: 'Theme', subtitle: theme === 'dark' ? 'Dark (AMOLED)' : 'Light',
+      color: NIDALUM_COLORS.secondary,
+      right: (
+        <Switch value={theme === 'dark'} onValueChange={(v) => setTheme(v ? 'dark' : 'light')}
+          trackColor={{ false: NIDALUM_COLORS.border, true: colors.primary }} thumbColor="#FFF" />
+      ),
+    },
+    {
+      icon: 'sparkles', title: 'Animation', subtitle: 'Particules Nebula',
+      color: '#FFB800',
+      right: (
+        <Switch value={settings.backgroundAnimation}
+          onValueChange={(v) => updateSettings({ backgroundAnimation: v })}
+          trackColor={{ false: NIDALUM_COLORS.border, true: colors.primary }} thumbColor="#FFF" />
+      ),
+    },
+  ];
+
+  const AUDIO_ROWS = [
+    {
+      icon: 'options', title: 'Equalizer', subtitle: 'EQ 10 bandes + DSP',
+      color: colors.primary, onPress: () => router.push('/equalizer'),
+    },
+    {
+      icon: 'swap-horizontal', title: 'Crossfade', subtitle: `${settings.crossfadeDuration}s entre les pistes`,
+      color: NIDALUM_COLORS.secondary,
+      right: (
+        <Switch value={settings.crossfadeDuration > 0}
+          onValueChange={(v) => updateSettings({ crossfadeDuration: v ? 3 : 0 })}
+          trackColor={{ false: NIDALUM_COLORS.border, true: colors.primary }} thumbColor="#FFF" />
+      ),
+    },
+    {
+      icon: 'infinite', title: 'Gapless', subtitle: 'Lecture sans interruption',
+      color: '#00AAFF',
+      right: (
+        <Switch value={settings.gaplessPlayback}
+          onValueChange={(v) => updateSettings({ gaplessPlayback: v })}
+          trackColor={{ false: NIDALUM_COLORS.border, true: colors.primary }} thumbColor="#FFF" />
+      ),
+    },
+  ];
+
+  const ABOUT_ROWS = [
+    { icon: 'information-circle', title: 'Version', subtitle: isLifetimePurchased ? '1.0.0 – Lifetime' : '1.0.0 – Essai', color: colors.primary },
+    { icon: 'heart', title: 'Noter NIDALUM', color: '#FF4466', onPress: () => Alert.alert('Merci !', 'Votre avis compte beaucoup.') },
+    { icon: 'help-circle', title: 'Aide & Support', color: '#8B5CF6', onPress: () => Alert.alert('Support', 'support@nidalum.app') },
+  ];
+
+  const renderRow = (row: any, idx: number) => (
     <TouchableOpacity
-      style={[
-        styles.colorOption,
-        { 
-          backgroundColor: color,
-          borderWidth: selected ? 3 : 0,
-          borderColor: '#FFF',
-        },
-      ]}
-      onPress={() => setAccentColor(color)}
+      key={idx}
+      style={[styles.capCard, { backgroundColor: NIDALUM_COLORS.surface }]}
+      onPress={row.onPress}
+      disabled={!row.onPress}
+      activeOpacity={0.7}
     >
-      {selected && <Ionicons name="checkmark" size={14} color="#FFF" />}
+      <View style={styles.capRow}>
+        <View style={[styles.capIcon, { backgroundColor: (row.color || colors.primary) + '20' }]}>
+          <Ionicons name={row.icon as any} size={22} color={row.color || colors.primary} />
+        </View>
+        <View style={styles.capInfo}>
+          <Text style={[styles.capTitle, { color: colors.text }]}>{row.title}</Text>
+          {row.subtitle && (
+            <Text style={[styles.capSub, { color: colors.textSecondary }]}>{row.subtitle}</Text>
+          )}
+        </View>
+        {row.right || (row.onPress && <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />)}
+      </View>
     </TouchableOpacity>
   );
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: NIDALUM_COLORS.background }]}>
       <LinearGradient
-        colors={[colors.primary + '20', 'transparent']}
-        style={styles.headerGradient}
+        colors={[colors.primary + '25', NIDALUM_COLORS.secondary + '08', 'transparent']}
+        style={styles.gradient}
       />
 
       <ScrollView showsVerticalScrollIndicator={false}>
-        {/* Header */}
+        {/* Header — same pattern as IA Studio */}
         <View style={styles.header}>
-          <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-            <Ionicons name="chevron-back" size={28} color={colors.text} />
-          </TouchableOpacity>
-          <Text style={[styles.title, { color: colors.text }]}>Settings</Text>
-          <View style={styles.badgeContainer}>
-            {isLifetimePurchased ? <LifetimeBadge /> : <TrialBadge />}
+          <View style={[styles.headerIcon, { backgroundColor: colors.primary + '20' }]}>
+            <Ionicons name="settings" size={28} color={colors.primary} />
           </View>
+          <Text style={[styles.brandName, { color: colors.primary }]}>NIDALUM</Text>
+          <Text style={[styles.headerTitle, { color: colors.text }]}>Réglages</Text>
+          <Text style={[styles.headerSub, { color: colors.textSecondary }]}>
+            Personnalisez votre expérience
+          </Text>
         </View>
 
-        {/* License Section - Premium Purchase Card */}
+        {/* LICENCE — Premium Purchase Card (same style as DSP card with glow) */}
         <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>LICENCE</Text>
-          
-          <View style={[styles.licenseCard, { backgroundColor: NIDALUM_COLORS.surface }]}>
-            {isLifetimePurchased ? (
-              // Lifetime Purchased View
-              <View style={styles.licenseContent}>
-                <View style={styles.licenseIconContainer}>
-                  <Ionicons name="diamond" size={32} color="#FFD700" />
+          <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>LICENCE</Text>
+
+          {isLifetimePurchased ? (
+            <View style={[styles.capCard, { backgroundColor: NIDALUM_COLORS.surface }]}>
+              <View style={styles.capRow}>
+                <View style={[styles.capIcon, { backgroundColor: '#FFD70020' }]}>
+                  <Ionicons name="diamond" size={24} color="#FFD700" />
                 </View>
-                <View style={styles.licenseInfo}>
-                  <Text style={[styles.licenseTitle, { color: '#FFD700' }]}>
-                    NIDALUM LIFETIME
-                  </Text>
-                  <Text style={[styles.licenseSubtitle, { color: colors.textSecondary }]}>
-                    Merci pour votre soutien !
-                  </Text>
-                  <Text style={[styles.licenseSubtitle, { color: colors.textSecondary }]}>
-                    Thank you for your support!
-                  </Text>
+                <View style={styles.capInfo}>
+                  <Text style={[styles.capTitle, { color: '#FFD700' }]}>NIDALUM LIFETIME</Text>
+                  <Text style={[styles.capSub, { color: colors.textSecondary }]}>Accès à vie activé</Text>
                 </View>
-                <Ionicons name="checkmark-circle" size={28} color="#FFD700" />
+                <Ionicons name="checkmark-circle" size={24} color="#FFD700" />
               </View>
-            ) : (
-              // Trial View - Enhanced Purchase Card
-              <>
-                {/* Trial Status */}
-                <View style={styles.licenseContent}>
-                  <View style={[styles.licenseIconContainer, { backgroundColor: colors.primary + '20' }]}>
-                    <Ionicons name="time" size={32} color={colors.primary} />
-                  </View>
-                  <View style={styles.licenseInfo}>
-                    <Text style={[styles.licenseTitle, { color: colors.text }]}>
-                      Essai Gratuit
-                    </Text>
-                    <Text style={[styles.licenseSubtitle, { color: colors.textSecondary }]}>
-                      {trialDaysRemaining} jours restants sur 30
-                    </Text>
-                  </View>
+            </View>
+          ) : (
+            <View style={[styles.purchaseCard, { backgroundColor: NIDALUM_COLORS.surface }]}>
+              {/* Trial status row — capCard style */}
+              <View style={styles.capRow}>
+                <View style={[styles.capIcon, { backgroundColor: colors.primary + '20' }]}>
+                  <Ionicons name="time" size={24} color={colors.primary} />
                 </View>
-
-                {/* Separator */}
-                <View style={[styles.licenseSeparator, { backgroundColor: NIDALUM_COLORS.border }]} />
-
-                {/* Big Price Display */}
-                <View style={styles.priceSection}>
-                  <Text style={[styles.priceLabel, { color: colors.textSecondary }]}>
-                    ACHAT UNIQUE
-                  </Text>
-                  <Animated.View style={priceAnimStyle}>
-                    <Text style={[styles.priceAmount, { color: colors.primary }]}>
-                      6,99 €
-                    </Text>
-                  </Animated.View>
-                  <Text style={[styles.priceLifetime, { color: NIDALUM_COLORS.secondary }]}>
-                    ACCÈS À VIE
+                <View style={styles.capInfo}>
+                  <Text style={[styles.capTitle, { color: colors.text }]}>Essai Gratuit</Text>
+                  <Text style={[styles.capSub, { color: colors.textSecondary }]}>
+                    {trialDaysRemaining} jours restants sur 30
                   </Text>
                 </View>
-                
-                {/* Big Neon Purchase Button with glow */}
-                <View style={styles.purchaseButtonWrapper}>
-                  <Animated.View
-                    style={[
-                      styles.purchaseButtonGlow,
-                      { backgroundColor: colors.primary },
-                      btnGlowStyle,
-                    ]}
-                  />
-                  <TouchableOpacity
-                    style={[
-                      styles.purchaseButton,
-                      { backgroundColor: colors.primary },
-                    ]}
-                    onPress={handlePurchase}
-                    disabled={isPurchasing}
-                  >
-                    {isPurchasing ? (
-                      <ActivityIndicator color={NIDALUM_COLORS.background} size="small" />
-                    ) : (
-                      <>
-                        <Ionicons name="diamond" size={22} color={NIDALUM_COLORS.background} />
-                        <Text style={styles.purchaseButtonText}>
-                          DÉBLOQUER NIDALUM
-                        </Text>
-                      </>
-                    )}
-                  </TouchableOpacity>
-                </View>
-
-                {/* Purchase Benefits */}
-                <View style={styles.purchaseBenefits}>
-                  <View style={styles.benefitRow}>
-                    <Ionicons name="checkmark-circle" size={16} color={colors.primary} />
-                    <Text style={[styles.benefitText, { color: colors.textSecondary }]}>
-                      Paiement unique — Sans abonnement
-                    </Text>
-                  </View>
-                  <View style={styles.benefitRow}>
-                    <Ionicons name="checkmark-circle" size={16} color={colors.primary} />
-                    <Text style={[styles.benefitText, { color: colors.textSecondary }]}>
-                      Toutes les fonctionnalités IA incluses
-                    </Text>
-                  </View>
-                  <View style={styles.benefitRow}>
-                    <Ionicons name="checkmark-circle" size={16} color={colors.primary} />
-                    <Text style={[styles.benefitText, { color: colors.textSecondary }]}>
-                      Mises à jour gratuites à vie
-                    </Text>
-                  </View>
-                </View>
-              </>
-            )}
-          </View>
-        </View>
-
-        {/* Appearance Section */}
-        <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>APPEARANCE</Text>
-          
-          <View style={[styles.settingCard, { backgroundColor: NIDALUM_COLORS.surface }]}>
-            <SettingRow
-              icon="moon"
-              title="Theme"
-              subtitle={theme === 'dark' ? 'Dark (AMOLED)' : 'Light'}
-              rightComponent={
-                <Switch
-                  value={theme === 'dark'}
-                  onValueChange={(value) => setTheme(value ? 'dark' : 'light')}
-                  trackColor={{ false: NIDALUM_COLORS.border, true: colors.primary }}
-                  thumbColor="#FFF"
-                />
-              }
-            />
-            
-            <View style={styles.colorRow}>
-              <View style={styles.settingInfo}>
-                <Text style={[styles.settingTitle, { color: colors.text }]}>Accent Color</Text>
               </View>
-              <View style={styles.colorOptions}>
-                {THEME_COLORS.map((color) => (
-                  <ColorOption
-                    key={color}
-                    color={color}
-                    selected={accentColor === color}
-                  />
+
+              {/* Separator */}
+              <View style={[styles.separator, { backgroundColor: NIDALUM_COLORS.border }]} />
+
+              {/* Price */}
+              <View style={styles.priceBlock}>
+                <Text style={[styles.priceLabel, { color: colors.textSecondary }]}>ACHAT UNIQUE</Text>
+                <Animated.View style={priceAnim}>
+                  <Text style={[styles.priceAmount, { color: colors.primary }]}>6,99 €</Text>
+                </Animated.View>
+                <Text style={[styles.priceLifetime, { color: NIDALUM_COLORS.secondary }]}>ACCÈS À VIE</Text>
+              </View>
+
+              {/* Purchase button with animated glow */}
+              <View style={styles.btnWrap}>
+                <Animated.View style={[styles.btnGlow, { backgroundColor: colors.primary }, glowStyle]} />
+                <TouchableOpacity
+                  style={[styles.purchaseBtn, { backgroundColor: colors.primary }]}
+                  onPress={handlePurchase}
+                  disabled={isPurchasing}
+                >
+                  {isPurchasing ? (
+                    <ActivityIndicator color={NIDALUM_COLORS.background} />
+                  ) : (
+                    <>
+                      <Ionicons name="diamond" size={20} color={NIDALUM_COLORS.background} />
+                      <Text style={styles.purchaseBtnText}>DÉBLOQUER NIDALUM</Text>
+                    </>
+                  )}
+                </TouchableOpacity>
+              </View>
+
+              {/* Benefits — same card-row style */}
+              <View style={styles.benefitsList}>
+                {BENEFITS.map((b, i) => (
+                  <View key={i} style={styles.benefitRow}>
+                    <View style={[styles.benefitIcon, { backgroundColor: b.color + '20' }]}>
+                      <Ionicons name={b.icon as any} size={16} color={b.color} />
+                    </View>
+                    <Text style={[styles.benefitText, { color: colors.textSecondary }]}>{b.text}</Text>
+                  </View>
                 ))}
               </View>
             </View>
-
-            <SettingRow
-              icon="sparkles"
-              title="Background Animation"
-              subtitle="Nebula particle effects"
-              rightComponent={
-                <Switch
-                  value={settings.backgroundAnimation}
-                  onValueChange={(value) =>
-                    updateSettings({ backgroundAnimation: value })
-                  }
-                  trackColor={{ false: NIDALUM_COLORS.border, true: colors.primary }}
-                  thumbColor="#FFF"
-                />
-              }
-            />
-          </View>
+          )}
         </View>
 
-        {/* Audio Section */}
+        {/* Accent Color */}
         <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>AUDIO</Text>
-          
-          <View style={[styles.settingCard, { backgroundColor: NIDALUM_COLORS.surface }]}>
-            <SettingRow
-              icon="options"
-              title="Equalizer"
-              subtitle="64-band EQ + DSP effects"
-              onPress={() => router.push('/equalizer')}
-            />
-            
-            <SettingRow
-              icon="swap-horizontal"
-              title="Crossfade"
-              subtitle={`${settings.crossfadeDuration}s between tracks`}
-              rightComponent={
-                <Switch
-                  value={settings.crossfadeDuration > 0}
-                  onValueChange={(value) =>
-                    updateSettings({ crossfadeDuration: value ? 3 : 0 })
-                  }
-                  trackColor={{ false: NIDALUM_COLORS.border, true: colors.primary }}
-                  thumbColor="#FFF"
-                />
-              }
-            />
-            
-            <SettingRow
-              icon="infinite"
-              title="Gapless Playback"
-              subtitle="64-bit processing"
-              rightComponent={
-                <Switch
-                  value={settings.gaplessPlayback}
-                  onValueChange={(value) =>
-                    updateSettings({ gaplessPlayback: value })
-                  }
-                  trackColor={{ false: NIDALUM_COLORS.border, true: colors.primary }}
-                  thumbColor="#FFF"
-                />
-              }
-            />
+          <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>COULEUR D'ACCENT</Text>
+          <View style={[styles.capCard, { backgroundColor: NIDALUM_COLORS.surface }]}>
+            <View style={styles.colorRow}>
+              {THEME_COLORS.map((c) => (
+                <TouchableOpacity
+                  key={c}
+                  style={[styles.colorDot, { backgroundColor: c, borderWidth: accentColor === c ? 3 : 0, borderColor: '#FFF' }]}
+                  onPress={() => setAccentColor(c)}
+                >
+                  {accentColor === c && <Ionicons name="checkmark" size={14} color="#FFF" />}
+                </TouchableOpacity>
+              ))}
+            </View>
           </View>
         </View>
 
-        {/* Library Section */}
+        {/* APPARENCE */}
         <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>LIBRARY</Text>
-          
-          <View style={[styles.settingCard, { backgroundColor: NIDALUM_COLORS.surface }]}>
-            <SettingRow
-              icon="cloud"
-              title="Cloud Sync"
-              subtitle="Desktop & mobile sync"
-              onPress={() => Alert.alert('Coming Soon', 'Cloud sync will be available soon!')}
-            />
-            
-            <SettingRow
-              icon="refresh"
-              title="Rescan Library"
-              subtitle="Update music library"
-              onPress={() => Alert.alert('Scan Started', 'Scanning for new music...')}
-            />
-          </View>
+          <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>APPARENCE</Text>
+          {APPEARANCE_ROWS.map(renderRow)}
         </View>
 
-        {/* About Section */}
+        {/* AUDIO */}
         <View style={styles.section}>
-          <Text style={[styles.sectionTitle, { color: colors.textSecondary }]}>ABOUT</Text>
-          
-          <View style={[styles.settingCard, { backgroundColor: NIDALUM_COLORS.surface }]}>
-            <SettingRow
-              icon="information-circle"
-              title="Version"
-              subtitle={isLifetimePurchased ? "1.0.0 – Lifetime Edition" : "1.0.0 – Trial"}
-              rightComponent={<View />}
-            />
-            
-            <SettingRow
-              icon="heart"
-              title="Rate NIDALUM"
-              onPress={() => Alert.alert('Merci !', 'We appreciate your support!')}
-            />
-            
-            <SettingRow
-              icon="help-circle"
-              title="Help & Support"
-              onPress={() => Alert.alert('Support', 'Contact: support@nidalum.app')}
-            />
-          </View>
+          <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>AUDIO</Text>
+          {AUDIO_ROWS.map(renderRow)}
         </View>
 
-        {/* App Info */}
-        <View style={styles.appInfo}>
-          <Text style={[styles.appName, { color: colors.primary }]}>NIDALUM</Text>
-          <Text style={[styles.appTagline, { color: colors.textSecondary }]}>
+        {/* À PROPOS */}
+        <View style={styles.section}>
+          <Text style={[styles.sectionLabel, { color: colors.textSecondary }]}>À PROPOS</Text>
+          {ABOUT_ROWS.map(renderRow)}
+        </View>
+
+        {/* Footer */}
+        <View style={styles.footer}>
+          <Text style={[styles.footerBrand, { color: colors.primary }]}>NIDALUM</Text>
+          <Text style={[styles.footerTag, { color: colors.textSecondary }]}>
             L'Audio. Réinventé par l'IA.
           </Text>
         </View>
@@ -432,203 +298,71 @@ export default function SettingsScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
+  container: { flex: 1 },
+  gradient: { position: 'absolute', top: 0, left: 0, right: 0, height: 350 },
+
+  /* Header — same IA Studio pattern */
+  header: { alignItems: 'center', paddingTop: 16, paddingBottom: 24 },
+  headerIcon: {
+    width: 56, height: 56, borderRadius: 18,
+    alignItems: 'center', justifyContent: 'center', marginBottom: 12,
   },
-  headerGradient: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 200,
+  brandName: { fontSize: 14, fontWeight: '900', letterSpacing: 4, marginBottom: 4 },
+  headerTitle: { fontSize: 28, fontWeight: '800' },
+  headerSub: { fontSize: 13, marginTop: 6, textAlign: 'center' },
+
+  /* Section */
+  section: { paddingHorizontal: 20, marginBottom: 20 },
+  sectionLabel: { fontSize: 11, fontWeight: '700', letterSpacing: 1.5, marginBottom: 10 },
+
+  /* capCard — exact same as IA Studio */
+  capCard: { borderRadius: 16, marginBottom: 10, overflow: 'hidden' },
+  capRow: { flexDirection: 'row', alignItems: 'center', padding: 16 },
+  capIcon: {
+    width: 48, height: 48, borderRadius: 14,
+    alignItems: 'center', justifyContent: 'center',
   },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingTop: 10,
-    paddingBottom: 20,
-  },
-  backButton: {
-    padding: 4,
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: '800',
-    marginLeft: 12,
-    flex: 1,
-  },
-  badgeContainer: {
-    marginLeft: 'auto',
-  },
-  section: {
-    paddingHorizontal: 20,
-    marginBottom: 24,
-  },
-  sectionTitle: {
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 1.5,
-    marginBottom: 12,
-  },
-  licenseCard: {
-    borderRadius: 16,
-    padding: 16,
-  },
-  licenseContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  licenseIconContainer: {
-    width: 56,
-    height: 56,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(255, 215, 0, 0.15)',
-  },
-  licenseInfo: {
-    flex: 1,
-    marginLeft: 14,
-  },
-  licenseTitle: {
-    fontSize: 18,
-    fontWeight: '800',
-  },
-  licenseSubtitle: {
-    fontSize: 13,
-    marginTop: 2,
-  },
-  purchaseButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 18,
-    borderRadius: 28,
-    gap: 12,
-  },
-  purchaseButtonText: {
-    fontSize: 16,
-    fontWeight: '900',
-    color: NIDALUM_COLORS.background,
-    letterSpacing: 1.5,
-  },
-  purchaseButtonWrapper: {
-    marginTop: 20,
-    marginHorizontal: 4,
-    position: 'relative',
-  },
-  purchaseButtonGlow: {
-    position: 'absolute',
-    top: -4,
-    left: -4,
-    right: -4,
-    bottom: -4,
+  capInfo: { flex: 1, marginLeft: 14 },
+  capTitle: { fontSize: 15, fontWeight: '800' },
+  capSub: { fontSize: 12, marginTop: 2 },
+
+  /* Purchase Card */
+  purchaseCard: { borderRadius: 16, padding: 16, overflow: 'hidden', position: 'relative' },
+  separator: { height: 1, marginVertical: 14, marginHorizontal: 4 },
+  priceBlock: { alignItems: 'center', paddingVertical: 8 },
+  priceLabel: { fontSize: 11, fontWeight: '700', letterSpacing: 2, marginBottom: 6 },
+  priceAmount: { fontSize: 52, fontWeight: '900', letterSpacing: 1 },
+  priceLifetime: { fontSize: 13, fontWeight: '800', letterSpacing: 3, marginTop: 4 },
+  btnWrap: { marginTop: 18, position: 'relative' },
+  btnGlow: {
+    position: 'absolute', top: -4, left: -4, right: -4, bottom: -4,
     borderRadius: 32,
   },
-  licenseSeparator: {
-    height: 1,
-    marginVertical: 16,
-    marginHorizontal: 4,
+  purchaseBtn: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+    paddingVertical: 18, borderRadius: 28, gap: 12,
   },
-  priceSection: {
-    alignItems: 'center',
-    paddingVertical: 8,
+  purchaseBtnText: {
+    fontSize: 16, fontWeight: '900', letterSpacing: 1.5,
+    color: NIDALUM_COLORS.background,
   },
-  priceLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 2,
-    marginBottom: 6,
+  benefitsList: { marginTop: 16, gap: 10 },
+  benefitRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  benefitIcon: {
+    width: 28, height: 28, borderRadius: 8,
+    alignItems: 'center', justifyContent: 'center',
   },
-  priceAmount: {
-    fontSize: 48,
-    fontWeight: '900',
-    letterSpacing: 1,
+  benefitText: { fontSize: 12, fontWeight: '600' },
+
+  /* Color picker */
+  colorRow: { flexDirection: 'row', justifyContent: 'center', padding: 16, gap: 12 },
+  colorDot: {
+    width: 32, height: 32, borderRadius: 16,
+    alignItems: 'center', justifyContent: 'center',
   },
-  priceLifetime: {
-    fontSize: 13,
-    fontWeight: '800',
-    letterSpacing: 3,
-    marginTop: 4,
-  },
-  purchaseBenefits: {
-    marginTop: 16,
-    gap: 8,
-    paddingHorizontal: 4,
-  },
-  benefitRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  benefitText: {
-    fontSize: 12,
-    fontWeight: '500',
-  },
-  purchaseNote: {
-    fontSize: 11,
-    textAlign: 'center',
-    marginTop: 10,
-  },
-  settingCard: {
-    borderRadius: 16,
-    overflow: 'hidden',
-  },
-  settingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 14,
-    borderBottomWidth: 1,
-  },
-  iconContainer: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 12,
-  },
-  settingInfo: {
-    flex: 1,
-  },
-  settingTitle: {
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  settingSubtitle: {
-    fontSize: 12,
-    marginTop: 2,
-  },
-  colorRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: NIDALUM_COLORS.border,
-  },
-  colorOptions: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  colorOption: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  appInfo: {
-    alignItems: 'center',
-    paddingTop: 20,
-  },
-  appName: {
-    fontSize: 22,
-    fontWeight: '900',
-    letterSpacing: 4,
-  },
-  appTagline: {
-    fontSize: 12,
-    marginTop: 4,
-  },
+
+  /* Footer */
+  footer: { alignItems: 'center', paddingTop: 16 },
+  footerBrand: { fontSize: 22, fontWeight: '900', letterSpacing: 4 },
+  footerTag: { fontSize: 12, marginTop: 4 },
 });
