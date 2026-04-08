@@ -14,6 +14,7 @@ import base64
 import bcrypt
 import jwt
 from emergentintegrations.llm.chat import LlmChat, UserMessage
+from emergentintegrations.llm.openai.image_generation import OpenAIImageGeneration
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -171,6 +172,18 @@ class UserRegister(BaseModel):
 class UserLogin(BaseModel):
     email: str
     password: str
+
+class LyricsRequest(BaseModel):
+    title: str
+    artist: str
+    genre: Optional[str] = None
+    mood: Optional[str] = None
+
+class CoverRequest(BaseModel):
+    title: str
+    artist: str
+    genre: Optional[str] = None
+    mood: Optional[str] = None
 
 class ForgotPasswordRequest(BaseModel):
     email: str
@@ -576,6 +589,83 @@ Only respond with the JSON, no other text."""
     except Exception as e:
         logger.error(f"AI recommendation error: {str(e)}")
         raise HTTPException(status_code=500, detail=f"AI error: {str(e)}")
+
+@api_router.post("/ai/lyrics")
+async def generate_lyrics(request: LyricsRequest):
+    if not EMERGENT_LLM_KEY:
+        raise HTTPException(status_code=500, detail="AI features not configured")
+
+    try:
+        chat = LlmChat(
+            api_key=EMERGENT_LLM_KEY,
+            session_id=f"nidalum-lyrics-{request.title[:20]}",
+            system_message="You are a creative songwriter for the NIDALUM music app. Generate realistic, artistic song lyrics."
+        ).with_model("openai", "gpt-4.1-nano")
+
+        prompt = f"""Write complete song lyrics for a track titled "{request.title}" by {request.artist}.
+Genre: {request.genre or 'Electronic'}
+Mood: {request.mood or 'energetic'}
+
+Write ONLY the lyrics text with section markers like [Verse 1], [Chorus], [Verse 2], [Bridge], [Outro].
+Make the lyrics fit the genre and mood. Be creative and poetic. Write 20-30 lines total.
+Do not add any explanation, just the lyrics."""
+
+        response = await chat.send_message(UserMessage(text=prompt))
+
+        lines = response.strip().split('\n')
+        lyrics_data = []
+        time_offset = 0
+        for line in lines:
+            stripped = line.strip()
+            if stripped:
+                is_section = stripped.startswith('[') and stripped.endswith(']')
+                lyrics_data.append({
+                    "time": time_offset,
+                    "text": stripped,
+                    "is_section": is_section,
+                })
+                time_offset += 3 if is_section else 5
+
+        return {"lyrics": lyrics_data, "title": request.title, "artist": request.artist, "source": "ai_generated"}
+    except Exception as e:
+        logger.error(f"Lyrics generation error: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"AI error: {str(e)}")
+
+
+@api_router.post("/ai/cover")
+async def generate_cover(request: CoverRequest):
+    if not EMERGENT_LLM_KEY:
+        raise HTTPException(status_code=500, detail="AI features not configured")
+
+    try:
+        image_gen = OpenAIImageGeneration(api_key=EMERGENT_LLM_KEY)
+
+        genre_style = {
+            'Synthwave': 'neon retro futuristic cityscape, 80s aesthetic, purple and cyan lights',
+            'Electronic': 'abstract digital art, glowing particles, dark background with electric blue accents',
+            'Ambient': 'ethereal landscape, soft gradients, misty mountains, dreamy atmosphere',
+            'Drum & Bass': 'urban graffiti art, aggressive geometry, red and orange energy',
+            'Space Ambient': 'deep space nebula, stars, cosmic colors, dark purple and blue',
+            'Chillwave': 'sunset beach, pastel colors, vaporwave aesthetic, palm trees',
+        }.get(request.genre or '', 'abstract music visualization, vibrant colors, dark background')
+
+        prompt = f"Professional album cover artwork. Style: {genre_style}. For a {request.mood or 'energetic'} {request.genre or 'electronic'} track called '{request.title}' by {request.artist}. High quality digital art, square format, no text, no letters, no words."
+
+        images = await image_gen.generate_images(
+            prompt=prompt,
+            model="gpt-image-1",
+            number_of_images=1
+        )
+
+        if images and len(images) > 0:
+            image_base64 = base64.b64encode(images[0]).decode('utf-8')
+            return {"image_base64": image_base64, "title": request.title}
+        else:
+            raise HTTPException(status_code=500, detail="No image generated")
+    except Exception as e:
+        logger.error(f"Cover generation error: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"AI error: {str(e)}")
+
 
 @api_router.post("/ai/smart-playlist")
 async def create_smart_playlist(request: AIRecommendationRequest):

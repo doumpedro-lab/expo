@@ -15,6 +15,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme, NIDALUM_COLORS } from '../../src/contexts/ThemeContext';
 import { LinearGradient } from 'expo-linear-gradient';
 import { api } from '../../src/services/api';
+import { useAudio } from '../../src/contexts/AudioContext';
+import { DEMO_TRACKS } from '../../src/data/demoTracks';
 import Animated, {
   useAnimatedStyle,
   withRepeat,
@@ -75,11 +77,12 @@ const AI_CAPABILITIES = [
 
 export default function AIStudioScreen() {
   const { colors } = useTheme();
+  const { playTrack, dspActive, setDspActive } = useAudio();
   const [selectedMood, setSelectedMood] = useState<string | null>(null);
   const [promptText, setPromptText] = useState('');
   const [loading, setLoading] = useState(false);
   const [recommendations, setRecommendations] = useState<any>(null);
-  const [adaptiveDspEnabled, setAdaptiveDspEnabled] = useState(true);
+  const [adaptiveDspEnabled, setAdaptiveDspEnabled] = useState(dspActive);
   const [expandedFeature, setExpandedFeature] = useState<string | null>(null);
 
   // Pulsing glow for active DSP
@@ -212,7 +215,10 @@ export default function AIStudioScreen() {
                   {isAdaptiveDsp ? (
                     <Switch
                       value={adaptiveDspEnabled}
-                      onValueChange={setAdaptiveDspEnabled}
+                      onValueChange={(val) => {
+                        setAdaptiveDspEnabled(val);
+                        setDspActive(val);
+                      }}
                       trackColor={{ false: NIDALUM_COLORS.border, true: cap.color }}
                       thumbColor="#FFF"
                     />
@@ -335,24 +341,53 @@ export default function AIStudioScreen() {
             )}
 
             <View style={[styles.resultsContainer, { backgroundColor: NIDALUM_COLORS.surface }]}>
-              {recommendations.recommendations.map((rec: any, index: number) => (
-                <View key={index} style={styles.resultItem}>
-                  <View style={[styles.resultNumber, { backgroundColor: NIDALUM_COLORS.secondary }]}>
-                    <Text style={styles.resultNumberText}>{index + 1}</Text>
-                  </View>
-                  <View style={styles.resultInfo}>
-                    <Text style={[styles.resultTitle, { color: colors.text }]}>{rec.title}</Text>
-                    <Text style={[styles.resultArtist, { color: colors.textSecondary }]}>
-                      {rec.artist} • {rec.genre}
-                    </Text>
-                    {rec.reason && (
-                      <Text style={[styles.resultReason, { color: NIDALUM_COLORS.secondary }]}>
-                        {rec.reason}
+              {/* Play All button */}
+              <TouchableOpacity
+                style={[styles.playAllButton, { backgroundColor: colors.primary }]}
+                onPress={() => {
+                  // Play all recommendations as a queue from demo tracks
+                  const playableTracks = DEMO_TRACKS.slice(0, Math.min(recommendations.recommendations.length, DEMO_TRACKS.length));
+                  if (playableTracks.length > 0) {
+                    playTrack(playableTracks[0], playableTracks);
+                  }
+                }}
+              >
+                <Ionicons name="play" size={18} color={NIDALUM_COLORS.background} />
+                <Text style={styles.playAllText}>Lire tout</Text>
+              </TouchableOpacity>
+
+              {recommendations.recommendations.map((rec: any, index: number) => {
+                const demoTrack = DEMO_TRACKS[index % DEMO_TRACKS.length];
+                return (
+                  <TouchableOpacity
+                    key={index}
+                    style={styles.resultItem}
+                    onPress={() => {
+                      const playableTracks = DEMO_TRACKS.slice(0, Math.min(recommendations.recommendations.length, DEMO_TRACKS.length));
+                      playTrack(demoTrack, playableTracks);
+                    }}
+                    activeOpacity={0.7}
+                  >
+                    <View style={[styles.resultNumber, { backgroundColor: NIDALUM_COLORS.secondary }]}>
+                      <Text style={styles.resultNumberText}>{index + 1}</Text>
+                    </View>
+                    <View style={styles.resultInfo}>
+                      <Text style={[styles.resultTitle, { color: colors.text }]}>{rec.title}</Text>
+                      <Text style={[styles.resultArtist, { color: colors.textSecondary }]}>
+                        {rec.artist} {'\u2022'} {rec.genre}
                       </Text>
-                    )}
-                  </View>
-                </View>
-              ))}
+                      {rec.reason && (
+                        <Text style={[styles.resultReason, { color: NIDALUM_COLORS.secondary }]}>
+                          {rec.reason}
+                        </Text>
+                      )}
+                    </View>
+                    <View style={[styles.playBtn, { backgroundColor: colors.primary + '20' }]}>
+                      <Ionicons name="play" size={16} color={colors.primary} />
+                    </View>
+                  </TouchableOpacity>
+                );
+              })}
             </View>
           </View>
         )}
@@ -587,5 +622,26 @@ const styles = StyleSheet.create({
     fontSize: 11,
     marginTop: 4,
     fontStyle: 'italic',
+  },
+  playBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  playAllButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 12,
+    borderRadius: 12,
+    marginBottom: 12,
+    gap: 8,
+  },
+  playAllText: {
+    color: NIDALUM_COLORS.background,
+    fontSize: 14,
+    fontWeight: '800',
   },
 });

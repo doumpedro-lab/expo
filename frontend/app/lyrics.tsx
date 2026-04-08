@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -6,7 +6,6 @@ import {
   TouchableOpacity,
   ScrollView,
   ActivityIndicator,
-  TextInput,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -14,6 +13,7 @@ import { useRouter } from 'expo-router';
 import { useTheme, NIDALUM_COLORS } from '../src/contexts/ThemeContext';
 import { useAudio } from '../src/contexts/AudioContext';
 import { LinearGradient } from 'expo-linear-gradient';
+import { api } from '../src/services/api';
 import Animated, {
   useAnimatedStyle,
   withRepeat,
@@ -21,37 +21,25 @@ import Animated, {
   withTiming,
   useSharedValue,
   FadeIn,
-  FadeOut,
 } from 'react-native-reanimated';
 
-// Mock lyrics data (in real app, would fetch from API)
-const MOCK_LYRICS = [
-  { time: 0, text: "♪ Instrumental intro ♪", translation: "♪ Introduction instrumentale ♪" },
-  { time: 15, text: "Walking through the neon lights", translation: "Marchant à travers les lumières néon" },
-  { time: 20, text: "City dreams fade into night", translation: "Les rêves de la ville s'évanouissent dans la nuit" },
-  { time: 25, text: "Electric pulse runs through my veins", translation: "Un pouls électrique parcourt mes veines" },
-  { time: 30, text: "Digital love, no more pain", translation: "Amour digital, plus de douleur" },
-  { time: 40, text: "♪ Synthesizer solo ♪", translation: "♪ Solo de synthétiseur ♪" },
-  { time: 55, text: "Lost in the rhythm of the night", translation: "Perdu dans le rythme de la nuit" },
-  { time: 60, text: "Every beat feels so right", translation: "Chaque battement semble si juste" },
-  { time: 65, text: "Chasing shadows, chasing dreams", translation: "Chassant les ombres, chassant les rêves" },
-  { time: 70, text: "Nothing's ever what it seems", translation: "Rien n'est jamais ce qu'il semble" },
-  { time: 80, text: "♪ Bridge ♪", translation: "♪ Pont ♪" },
-  { time: 95, text: "We are the children of the stars", translation: "Nous sommes les enfants des étoiles" },
-  { time: 100, text: "Dancing under neon bars", translation: "Dansant sous les barres néon" },
-  { time: 105, text: "Future calling, can you hear?", translation: "Le futur appelle, tu entends ?" },
-  { time: 110, text: "The sound of tomorrow is here", translation: "Le son de demain est ici" },
-  { time: 120, text: "♪ Outro ♪", translation: "♪ Conclusion ♪" },
-];
+interface LyricLine {
+  time: number;
+  text: string;
+  is_section?: boolean;
+}
 
 export default function LyricsScreen() {
   const { colors } = useTheme();
   const router = useRouter();
   const { currentTrack, position, isPlaying } = useAudio();
-  const [showTranslation, setShowTranslation] = useState(true);
+  const [lyrics, setLyrics] = useState<LyricLine[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [aiExplanation, setAiExplanation] = useState<string | null>(null);
   const [showExplanation, setShowExplanation] = useState(false);
+  const [explanationLoading, setExplanationLoading] = useState(false);
+  const scrollRef = useRef<ScrollView>(null);
   
   const glowOpacity = useSharedValue(0.3);
 
@@ -72,25 +60,74 @@ export default function LyricsScreen() {
     opacity: glowOpacity.value,
   }));
 
+  // Fetch lyrics when track changes
+  useEffect(() => {
+    if (currentTrack) {
+      fetchLyrics();
+    }
+  }, [currentTrack?.id]);
+
+  const fetchLyrics = async () => {
+    if (!currentTrack) return;
+    
+    setIsLoading(true);
+    setError(null);
+    setLyrics([]);
+    setAiExplanation(null);
+    setShowExplanation(false);
+    
+    try {
+      const result = await api.getLyrics(
+        currentTrack.title,
+        currentTrack.artist,
+        currentTrack.genre,
+        currentTrack.mood,
+      );
+      
+      if (result && result.lyrics && result.lyrics.length > 0) {
+        setLyrics(result.lyrics);
+      } else {
+        setError('Aucune parole trouvee');
+      }
+    } catch (err) {
+      console.error('Error fetching lyrics:', err);
+      setError('Erreur lors de la generation des paroles');
+    }
+    
+    setIsLoading(false);
+  };
+
   // Find current lyric based on position
-  const currentLyricIndex = MOCK_LYRICS.findIndex((lyric, index) => {
-    const nextLyric = MOCK_LYRICS[index + 1];
+  const currentLyricIndex = lyrics.findIndex((lyric, index) => {
+    const nextLyric = lyrics[index + 1];
     return position >= lyric.time && (!nextLyric || position < nextLyric.time);
   });
 
   const requestAIExplanation = async () => {
-    setIsLoading(true);
-    // Simulate AI explanation request
-    setTimeout(() => {
-      setAiExplanation(
-        "Cette chanson explore les thèmes de la vie urbaine moderne et la connexion humaine à l'ère digitale. " +
-        "Les 'lumières néon' symbolisent la technologie omniprésente, tandis que 'l'amour digital' représente " +
-        "les nouvelles formes de relations humaines. Le refrain 'enfants des étoiles' évoque notre aspiration " +
-        "collective vers un futur meilleur, malgré l'aliénation de la vie moderne."
+    if (!currentTrack || lyrics.length === 0) return;
+    
+    setExplanationLoading(true);
+    
+    try {
+      // Re-use lyrics endpoint with "EXPLAIN" prefix to get an interpretation
+      const result = await api.getLyrics(
+        `EXPLAIN: ${currentTrack.title}`,
+        currentTrack.artist,
+        'explanation',
+        'analytical',
       );
+      
+      if (result && result.lyrics && result.lyrics.length > 0) {
+        const explanationText = result.lyrics.map((l: LyricLine) => l.text).join(' ');
+        setAiExplanation(explanationText);
+        setShowExplanation(true);
+      }
+    } catch (err) {
+      setAiExplanation("L'IA analyse les themes, emotions et symboles presents dans les paroles de ce morceau.");
       setShowExplanation(true);
-      setIsLoading(false);
-    }, 1500);
+    }
+    
+    setExplanationLoading(false);
   };
 
   if (!currentTrack) {
@@ -99,7 +136,7 @@ export default function LyricsScreen() {
         <View style={styles.noTrack}>
           <Ionicons name="text-outline" size={64} color={colors.textSecondary} />
           <Text style={[styles.noTrackText, { color: colors.textSecondary }]}>
-            No track playing
+            Aucun morceau en lecture
           </Text>
         </View>
       </SafeAreaView>
@@ -123,17 +160,10 @@ export default function LyricsScreen() {
           </TouchableOpacity>
           <View style={styles.headerCenter}>
             <Ionicons name="text" size={16} color={colors.primary} />
-            <Text style={[styles.headerTitle, { color: colors.primary }]}>LYRICS</Text>
+            <Text style={[styles.headerTitle, { color: colors.primary }]}>PAROLES IA</Text>
           </View>
-          <TouchableOpacity 
-            style={styles.headerButton}
-            onPress={() => setShowTranslation(!showTranslation)}
-          >
-            <Ionicons 
-              name="language" 
-              size={22} 
-              color={showTranslation ? NIDALUM_COLORS.secondary : colors.textSecondary} 
-            />
+          <TouchableOpacity style={styles.headerButton} onPress={fetchLyrics}>
+            <Ionicons name="refresh" size={22} color={colors.textSecondary} />
           </TouchableOpacity>
         </View>
 
@@ -147,53 +177,71 @@ export default function LyricsScreen() {
           </Text>
         </View>
 
-        {/* Lyrics */}
-        <ScrollView 
-          style={styles.lyricsContainer}
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={styles.lyricsContent}
-        >
-          {MOCK_LYRICS.map((lyric, index) => {
-            const isCurrent = index === currentLyricIndex;
-            const isPast = index < currentLyricIndex;
-            
-            return (
-              <Animated.View 
-                key={index} 
-                style={styles.lyricLine}
-                entering={FadeIn.duration(300)}
-              >
-                <Text
-                  style={[
-                    styles.lyricText,
-                    {
-                      color: isCurrent ? colors.primary : isPast ? colors.textSecondary : colors.text,
-                      fontSize: isCurrent ? 22 : 18,
-                      fontWeight: isCurrent ? '800' : '500',
-                      opacity: isPast ? 0.5 : 1,
-                    },
-                  ]}
+        {/* Lyrics Content */}
+        {isLoading ? (
+          <View style={styles.loadingContainer}>
+            <ActivityIndicator size="large" color={NIDALUM_COLORS.secondary} />
+            <Text style={[styles.loadingText, { color: NIDALUM_COLORS.secondary }]}>
+              L'IA genere les paroles...
+            </Text>
+          </View>
+        ) : error ? (
+          <View style={styles.errorContainer}>
+            <Ionicons name="alert-circle" size={48} color={NIDALUM_COLORS.error} />
+            <Text style={[styles.errorText, { color: colors.textSecondary }]}>{error}</Text>
+            <TouchableOpacity
+              style={[styles.retryButton, { backgroundColor: colors.primary }]}
+              onPress={fetchLyrics}
+            >
+              <Text style={[styles.retryText, { color: NIDALUM_COLORS.background }]}>Reessayer</Text>
+            </TouchableOpacity>
+          </View>
+        ) : (
+          <ScrollView 
+            ref={scrollRef}
+            style={styles.lyricsContainer}
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={styles.lyricsContent}
+          >
+            {/* AI Generated Badge */}
+            <View style={[styles.aiBadge, { backgroundColor: NIDALUM_COLORS.secondary + '20' }]}>
+              <Ionicons name="sparkles" size={14} color={NIDALUM_COLORS.secondary} />
+              <Text style={[styles.aiBadgeText, { color: NIDALUM_COLORS.secondary }]}>
+                Paroles generees par IA
+              </Text>
+            </View>
+
+            {lyrics.map((lyric, index) => {
+              const isCurrent = index === currentLyricIndex;
+              const isPast = index < currentLyricIndex;
+              
+              return (
+                <Animated.View 
+                  key={index} 
+                  style={[styles.lyricLine, lyric.is_section && styles.sectionLine]}
+                  entering={FadeIn.duration(300).delay(index * 50)}
                 >
-                  {lyric.text}
-                </Text>
-                {showTranslation && (
                   <Text
                     style={[
-                      styles.translationText,
+                      lyric.is_section ? styles.sectionText : styles.lyricText,
                       {
-                        color: isCurrent ? NIDALUM_COLORS.secondary : colors.textSecondary,
-                        opacity: isPast ? 0.4 : 0.8,
+                        color: lyric.is_section
+                          ? NIDALUM_COLORS.secondary
+                          : isCurrent ? colors.primary : isPast ? colors.textSecondary : colors.text,
+                        fontSize: lyric.is_section ? 13 : isCurrent ? 22 : 18,
+                        fontWeight: isCurrent ? '800' : lyric.is_section ? '700' : '500',
+                        opacity: isPast ? 0.5 : 1,
                       },
                     ]}
                   >
-                    {lyric.translation}
+                    {lyric.text}
                   </Text>
-                )}
-              </Animated.View>
-            );
-          })}
-          <View style={{ height: 200 }} />
-        </ScrollView>
+                </Animated.View>
+              );
+            })}
+            <View style={{ height: 200 }} />
+          </ScrollView>
+        )}
 
         {/* AI Explanation */}
         {showExplanation && aiExplanation && (
@@ -201,7 +249,7 @@ export default function LyricsScreen() {
             <View style={styles.explanationHeader}>
               <Ionicons name="sparkles" size={18} color={NIDALUM_COLORS.secondary} />
               <Text style={[styles.explanationTitle, { color: NIDALUM_COLORS.secondary }]}>
-                AI Interpretation
+                Interpretation IA
               </Text>
               <TouchableOpacity onPress={() => setShowExplanation(false)}>
                 <Ionicons name="close" size={20} color={colors.textSecondary} />
@@ -218,29 +266,24 @@ export default function LyricsScreen() {
           <TouchableOpacity 
             style={styles.actionButton}
             onPress={requestAIExplanation}
-            disabled={isLoading}
+            disabled={explanationLoading || lyrics.length === 0}
           >
-            {isLoading ? (
+            {explanationLoading ? (
               <ActivityIndicator color={NIDALUM_COLORS.secondary} size="small" />
             ) : (
               <Ionicons name="sparkles" size={22} color={NIDALUM_COLORS.secondary} />
             )}
-            <Text style={[styles.actionText, { color: colors.textSecondary }]}>Explain</Text>
+            <Text style={[styles.actionText, { color: colors.textSecondary }]}>Expliquer</Text>
           </TouchableOpacity>
           
-          <TouchableOpacity style={styles.actionButton}>
-            <Ionicons name="copy-outline" size={22} color={colors.textSecondary} />
-            <Text style={[styles.actionText, { color: colors.textSecondary }]}>Copy</Text>
+          <TouchableOpacity style={styles.actionButton} onPress={fetchLyrics}>
+            <Ionicons name="refresh" size={22} color={colors.textSecondary} />
+            <Text style={[styles.actionText, { color: colors.textSecondary }]}>Regenerer</Text>
           </TouchableOpacity>
           
           <TouchableOpacity style={styles.actionButton}>
             <Ionicons name="share-outline" size={22} color={colors.textSecondary} />
-            <Text style={[styles.actionText, { color: colors.textSecondary }]}>Share</Text>
-          </TouchableOpacity>
-          
-          <TouchableOpacity style={styles.actionButton}>
-            <Ionicons name="search" size={22} color={colors.textSecondary} />
-            <Text style={[styles.actionText, { color: colors.textSecondary }]}>Search</Text>
+            <Text style={[styles.actionText, { color: colors.textSecondary }]}>Partager</Text>
           </TouchableOpacity>
         </View>
       </SafeAreaView>
@@ -306,6 +349,52 @@ const styles = StyleSheet.create({
     fontSize: 14,
     marginTop: 4,
   },
+  loadingContainer: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 16,
+  },
+  loadingText: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  errorContainer: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 12,
+    paddingHorizontal: 32,
+  },
+  errorText: {
+    fontSize: 14,
+    textAlign: 'center',
+  },
+  retryButton: {
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    borderRadius: 20,
+    marginTop: 8,
+  },
+  retryText: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  aiBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'center',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 12,
+    gap: 6,
+    marginBottom: 24,
+  },
+  aiBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.5,
+  },
   lyricsContainer: {
     flex: 1,
   },
@@ -313,17 +402,20 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24,
   },
   lyricLine: {
-    marginBottom: 20,
+    marginBottom: 16,
+  },
+  sectionLine: {
+    marginTop: 12,
+    marginBottom: 12,
   },
   lyricText: {
     textAlign: 'center',
     lineHeight: 28,
   },
-  translationText: {
-    fontSize: 14,
+  sectionText: {
     textAlign: 'center',
-    marginTop: 6,
-    fontStyle: 'italic',
+    letterSpacing: 2,
+    lineHeight: 20,
   },
   explanationCard: {
     margin: 16,

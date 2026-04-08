@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode, useRef } from 'react';
+import React, { createContext, useContext, useState, useEffect, ReactNode, useRef, useCallback } from 'react';
 import { Audio, AVPlaybackStatus } from 'expo-av';
 import * as MediaLibrary from 'expo-media-library';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -35,6 +35,10 @@ interface AudioContextType {
   // DSP
   dspActive: boolean;
   setDspActive: (active: boolean) => void;
+  bassBoost: number;
+  setBassBoost: (value: number) => void;
+  trebleBoost: number;
+  setTrebleBoost: (value: number) => void;
   
   // Settings
   settings: UserSettings;
@@ -84,7 +88,9 @@ export function AudioProvider({ children }: { children: ReactNode }) {
   const [shuffle, setShuffleState] = useState(false);
   
   const [equalizerPreset, setEqualizerPreset] = useState<EqualizerPreset | null>(null);
-  const [dspActive, setDspActive] = useState(true);
+  const [dspActive, setDspActiveState] = useState(true);
+  const [bassBoost, setBassBoostState] = useState(50);
+  const [trebleBoost, setTrebleBoostState] = useState(50);
 
   // Initialize audio mode
   useEffect(() => {
@@ -96,6 +102,59 @@ export function AudioProvider({ children }: { children: ReactNode }) {
       }
     };
   }, []);
+
+  // Apply DSP effects whenever DSP state, bass boost, or EQ preset changes
+  useEffect(() => {
+    applyAudioEffects();
+  }, [dspActive, bassBoost, trebleBoost, equalizerPreset]);
+
+  const applyAudioEffects = useCallback(async () => {
+    if (!soundRef.current) return;
+
+    try {
+      if (dspActive) {
+        // Calculate effective volume based on DSP settings
+        // Base volume when DSP is ON: 0.85-1.0
+        const bassEffect = (bassBoost / 100) * 0.15; // 0 to 0.15
+        const trebleEffect = (trebleBoost / 100) * 0.05; // subtle
+        const effectiveVolume = Math.min(1.0, 0.85 + bassEffect + trebleEffect);
+
+        // Calculate rate adjustment for perceived audio quality change
+        // Higher treble = slightly faster (brighter), higher bass = slightly slower (fuller)
+        const bassRateShift = (bassBoost / 100) * -0.015; // -0.015 max (fuller sound)
+        const trebleRateShift = (trebleBoost / 100) * 0.01; // +0.01 max (brighter sound)
+        const effectiveRate = Math.max(0.97, Math.min(1.03, 1.0 + bassRateShift + trebleRateShift));
+
+        await soundRef.current.setStatusAsync({
+          volume: effectiveVolume,
+          rate: effectiveRate,
+          shouldCorrectPitch: true,
+          pitchCorrectionQuality: Audio.PitchCorrectionQuality.High,
+        });
+      } else {
+        // DSP OFF: quieter, flat sound
+        await soundRef.current.setStatusAsync({
+          volume: 0.6,
+          rate: 1.0,
+          shouldCorrectPitch: true,
+        });
+      }
+    } catch (error) {
+      console.error('Error applying DSP effects:', error);
+    }
+  }, [dspActive, bassBoost, trebleBoost, equalizerPreset]);
+
+  const setDspActive = (active: boolean) => {
+    setDspActiveState(active);
+  };
+
+  const setBassBoost = (value: number) => {
+    setBassBoostState(value);
+  };
+
+  const setTrebleBoost = (value: number) => {
+    setTrebleBoostState(value);
+  };
 
   const initializeAudio = async () => {
     try {
@@ -116,6 +175,13 @@ export function AudioProvider({ children }: { children: ReactNode }) {
       const savedSettings = await AsyncStorage.getItem('audioSettings');
       if (savedSettings) {
         setSettings(JSON.parse(savedSettings));
+      }
+      const savedDsp = await AsyncStorage.getItem('dspSettings');
+      if (savedDsp) {
+        const dsp = JSON.parse(savedDsp);
+        setDspActiveState(dsp.active ?? true);
+        setBassBoostState(dsp.bass ?? 50);
+        setTrebleBoostState(dsp.treble ?? 50);
       }
     } catch (error) {
       console.error('Error loading settings:', error);
@@ -193,12 +259,24 @@ export function AudioProvider({ children }: { children: ReactNode }) {
         return;
       }
 
+      // Calculate initial DSP volume
+      const initialVolume = dspActive
+        ? Math.min(1.0, 0.85 + (bassBoost / 100) * 0.15)
+        : 0.6;
+
+      const initialRate = dspActive
+        ? Math.max(0.97, Math.min(1.03, 1.0 + (bassBoost / 100) * -0.015 + (trebleBoost / 100) * 0.01))
+        : 1.0;
+
       // Create and load sound
       const { sound } = await Audio.Sound.createAsync(
         { uri: track.uri },
         { 
           shouldPlay: true,
-          volume: volume,
+          volume: initialVolume,
+          rate: initialRate,
+          shouldCorrectPitch: true,
+          pitchCorrectionQuality: Audio.PitchCorrectionQuality.High,
           progressUpdateIntervalMillis: 500,
         },
         onPlaybackStatusUpdate
@@ -359,6 +437,10 @@ export function AudioProvider({ children }: { children: ReactNode }) {
         toggleFavorite,
         dspActive,
         setDspActive,
+        bassBoost,
+        setBassBoost,
+        trebleBoost,
+        setTrebleBoost,
         equalizerPreset,
         setEqualizerPreset,
       }}

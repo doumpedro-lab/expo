@@ -8,6 +8,7 @@ import {
   Dimensions,
   Image,
   Alert,
+  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -18,6 +19,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import PlayerControls from '../../src/components/PlayerControls';
 import WaveformSeekbar from '../../src/components/WaveformSeekbar';
 import AlbumArtwork from '../../src/components/AlbumArtwork';
+import { api } from '../../src/services/api';
 import Animated, {
   useAnimatedStyle,
   withRepeat,
@@ -25,7 +27,7 @@ import Animated, {
   useSharedValue,
   withSequence,
 } from 'react-native-reanimated';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 
 const { width } = Dimensions.get('window');
 const ARTWORK_SIZE = Math.min(width - 80, 320);
@@ -54,6 +56,34 @@ export default function PlayerTabScreen() {
 
   const scale = useSharedValue(1);
   const glowOpacity = useSharedValue(0.15);
+  const [generatingCover, setGeneratingCover] = useState(false);
+  const [generatedArtwork, setGeneratedArtwork] = useState<string | null>(null);
+
+  // Reset generated artwork when track changes
+  useEffect(() => {
+    setGeneratedArtwork(null);
+  }, [currentTrack?.id]);
+
+  const generateAICover = async () => {
+    if (!currentTrack || generatingCover) return;
+    
+    setGeneratingCover(true);
+    try {
+      const result = await api.generateCover(
+        currentTrack.title,
+        currentTrack.artist,
+        currentTrack.genre,
+        currentTrack.mood,
+      );
+      if (result && result.image_base64) {
+        setGeneratedArtwork(`data:image/png;base64,${result.image_base64}`);
+      }
+    } catch (err) {
+      console.error('Error generating cover:', err);
+      Alert.alert('Erreur', 'Impossible de generer la pochette IA');
+    }
+    setGeneratingCover(false);
+  };
 
   useEffect(() => {
     if (isPlaying) {
@@ -165,20 +195,33 @@ export default function PlayerTabScreen() {
               <View style={styles.artCenter}>
                 <Animated.View style={[styles.artGlow, { backgroundColor: colors.primary }, glowAnim]} />
                 <Animated.View style={artworkAnim}>
-                  {currentTrack.artwork ? (
+                  {currentTrack.artwork || generatedArtwork ? (
                     <Image
-                      source={{ uri: currentTrack.artwork }}
+                      source={{ uri: generatedArtwork || currentTrack.artwork }}
                       style={[styles.artImage, { borderRadius: ARTWORK_SIZE * 0.06 }]}
                     />
                   ) : (
-                    <AlbumArtwork
-                      size={ARTWORK_SIZE}
-                      title={currentTrack.title}
-                      artist={currentTrack.artist}
-                      genre={currentTrack.genre}
-                      mood={currentTrack.mood}
-                      primaryColor={colors.primary}
-                    />
+                    <TouchableOpacity onPress={generateAICover} disabled={generatingCover} activeOpacity={0.8}>
+                      <AlbumArtwork
+                        size={ARTWORK_SIZE}
+                        title={currentTrack.title}
+                        artist={currentTrack.artist}
+                        genre={currentTrack.genre}
+                        mood={currentTrack.mood}
+                        primaryColor={colors.primary}
+                      />
+                      {generatingCover ? (
+                        <View style={styles.coverOverlay}>
+                          <ActivityIndicator size="large" color={NIDALUM_COLORS.secondary} />
+                          <Text style={styles.coverOverlayText}>Generation IA...</Text>
+                        </View>
+                      ) : (
+                        <View style={styles.coverOverlay}>
+                          <Ionicons name="sparkles" size={32} color={NIDALUM_COLORS.secondary} />
+                          <Text style={styles.coverOverlayText}>Generer Cover IA</Text>
+                        </View>
+                      )}
+                    </TouchableOpacity>
                   )}
                 </Animated.View>
               </View>
@@ -369,4 +412,24 @@ const styles = StyleSheet.create({
     paddingHorizontal: 24, paddingVertical: 14, borderRadius: 28,
   },
   emptyBtnText: { fontSize: 15, fontWeight: '800', color: NIDALUM_COLORS.background },
+
+  /* Cover Overlay */
+  coverOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  coverOverlayText: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '700',
+    letterSpacing: 0.5,
+  },
 });

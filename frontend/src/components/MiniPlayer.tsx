@@ -16,7 +16,7 @@ import { useEffect } from 'react';
 
 export default function MiniPlayer() {
   const { colors } = useTheme();
-  const { currentTrack, isPlaying, togglePlayPause, position, duration, skipNext, isLoading } = useAudio();
+  const { currentTrack, isPlaying, togglePlayPause, position, duration, skipNext, skipPrevious, isLoading } = useAudio();
   const router = useRouter();
   const insets = useSafeAreaInsets();
 
@@ -88,6 +88,12 @@ export default function MiniPlayer() {
 
         {/* Controls */}
         <View style={styles.controls}>
+          <TouchableOpacity
+            style={styles.ctrlBtn}
+            onPress={(e) => { e.stopPropagation(); skipPrevious(); }}
+          >
+            <Ionicons name="play-skip-back" size={20} color={colors.text} />
+          </TouchableOpacity>
           <TouchableOpacity
             style={styles.ctrlBtn}
             onPress={(e) => { e.stopPropagation(); togglePlayPause(); }}

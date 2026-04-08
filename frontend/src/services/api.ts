@@ -166,6 +166,22 @@ class ApiService {
     });
   }
 
+  // AI Lyrics
+  async getLyrics(title: string, artist: string, genre?: string, mood?: string) {
+    return this.request<{ lyrics: Array<{ time: number; text: string; is_section?: boolean }>; source: string }>('/ai/lyrics', {
+      method: 'POST',
+      body: JSON.stringify({ title, artist, genre, mood }),
+    });
+  }
+
+  // AI Cover Generation
+  async generateCover(title: string, artist: string, genre?: string, mood?: string) {
+    return this.request<{ image_base64: string }>('/ai/cover', {
+      method: 'POST',
+      body: JSON.stringify({ title, artist, genre, mood }),
+    });
+  }
+
   // Seed default presets
   async seedPresets() {
     return this.request('/seed/presets', {

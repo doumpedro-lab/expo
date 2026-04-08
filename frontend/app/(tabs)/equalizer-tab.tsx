@@ -24,17 +24,15 @@ const BAR_HEIGHT = 150;
 
 export default function EqualizerTabScreen() {
   const { colors } = useTheme();
-  const { equalizerPreset, setEqualizerPreset } = useAudio();
+  const { equalizerPreset, setEqualizerPreset, dspActive, setDspActive, bassBoost, setBassBoost, trebleBoost, setTrebleBoost } = useAudio();
   
   const [presets, setPresets] = useState<EqualizerPreset[]>([]);
   const [bands, setBands] = useState<number[]>(Array(NUM_BANDS).fill(0));
-  const [bassBoost, setBassBoost] = useState(0);
-  const [trebleBoost, setTrebleBoost] = useState(0);
   const [reverb, setReverb] = useState(0);
   const [spatial3D, setSpatial3D] = useState(0);
   const [stereoExpansion, setStereoExpansion] = useState(50);
   const [selectedPresetId, setSelectedPresetId] = useState<string | null>(null);
-  const [isEnabled, setIsEnabled] = useState(true);
+  const [isEnabled, setIsEnabled] = useState(dspActive);
 
   useEffect(() => {
     loadPresets();
@@ -93,7 +91,11 @@ export default function EqualizerTabScreen() {
                 borderColor: isEnabled ? colors.primary : NIDALUM_COLORS.border,
               },
             ]}
-            onPress={() => setIsEnabled(!isEnabled)}
+            onPress={() => {
+              const newEnabled = !isEnabled;
+              setIsEnabled(newEnabled);
+              setDspActive(newEnabled);
+            }}
           >
             <Ionicons
               name={isEnabled ? 'power' : 'power-outline'}
@@ -228,14 +230,14 @@ export default function EqualizerTabScreen() {
               label="Bass Boost"
               icon="volume-high"
               value={bassBoost}
-              onChange={setBassBoost}
+              onChange={(v: number) => setBassBoost(v)}
               colors={colors}
             />
             <EffectSlider
               label="Treble"
               icon="flash"
               value={trebleBoost}
-              onChange={setTrebleBoost}
+              onChange={(v: number) => setTrebleBoost(v)}
               colors={colors}
             />
             <EffectSlider
