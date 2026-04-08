@@ -77,32 +77,30 @@ export default function EqualizerTabScreen() {
         style={styles.gradient}
       />
 
-      <ScrollView showsVerticalScrollIndicator={false}>
-        {/* Header */}
+      <ScrollView showsVerticalScrollIndicator={false} decelerationRate="normal">
+        {/* Header — IA Studio style */}
         <View style={styles.header}>
-          <View style={styles.headerLeft}>
+          <View style={[styles.headerIconWrap, { backgroundColor: colors.primary + '20' }]}>
             <Ionicons name="options" size={28} color={colors.primary} />
-            <Text style={[styles.title, { color: colors.text }]}>Equalizer</Text>
           </View>
+          <Text style={[styles.brandLabel, { color: colors.primary }]}>NIDALUM</Text>
+          <Text style={[styles.title, { color: colors.text }]}>Equalizer</Text>
           <TouchableOpacity
             style={[
               styles.enableButton,
-              { 
+              {
                 backgroundColor: isEnabled ? colors.primary : NIDALUM_COLORS.surface,
                 borderColor: isEnabled ? colors.primary : NIDALUM_COLORS.border,
               },
             ]}
             onPress={() => setIsEnabled(!isEnabled)}
           >
-            <Ionicons 
-              name={isEnabled ? 'power' : 'power-outline'} 
-              size={18} 
-              color={isEnabled ? NIDALUM_COLORS.background : colors.textSecondary} 
+            <Ionicons
+              name={isEnabled ? 'power' : 'power-outline'}
+              size={18}
+              color={isEnabled ? NIDALUM_COLORS.background : colors.textSecondary}
             />
-            <Text style={[
-              styles.enableText, 
-              { color: isEnabled ? NIDALUM_COLORS.background : colors.textSecondary }
-            ]}>
+            <Text style={[styles.enableText, { color: isEnabled ? NIDALUM_COLORS.background : colors.textSecondary }]}>
               {isEnabled ? 'ON' : 'OFF'}
             </Text>
           </TouchableOpacity>
@@ -308,12 +306,18 @@ export default function EqualizerTabScreen() {
 }
 
 function EffectSlider({ label, icon, value, onChange, colors }: any) {
+  const decrease = () => onChange(Math.max(0, value - 5));
+  const increase = () => onChange(Math.min(100, value + 5));
+
   return (
     <View style={styles.effectRow}>
       <View style={styles.effectLabel}>
         <Ionicons name={icon} size={18} color={colors.primary} />
         <Text style={[styles.effectName, { color: colors.text }]}>{label}</Text>
       </View>
+      <TouchableOpacity style={[styles.effectBtn, { backgroundColor: colors.primary + '20' }]} onPress={decrease}>
+        <Ionicons name="remove" size={16} color={colors.primary} />
+      </TouchableOpacity>
       <View style={styles.effectSlider}>
         <View style={[styles.sliderTrack, { backgroundColor: NIDALUM_COLORS.surfaceLight }]}>
           <View 
@@ -322,15 +326,14 @@ function EffectSlider({ label, icon, value, onChange, colors }: any) {
               { 
                 width: `${value}%`, 
                 backgroundColor: colors.primary,
-                shadowColor: colors.primary,
-                shadowOffset: { width: 0, height: 0 },
-                shadowOpacity: 0.5,
-                shadowRadius: 4,
               }
             ]} 
           />
         </View>
       </View>
+      <TouchableOpacity style={[styles.effectBtn, { backgroundColor: colors.primary + '20' }]} onPress={increase}>
+        <Ionicons name="add" size={16} color={colors.primary} />
+      </TouchableOpacity>
       <Text style={[styles.effectValue, { color: colors.textSecondary }]}>
         {Math.round(value)}%
       </Text>
@@ -350,21 +353,22 @@ const styles = StyleSheet.create({
     height: 200,
   },
   header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: 20,
-    paddingTop: 10,
+    paddingTop: 16,
     paddingBottom: 20,
   },
-  headerLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
+  headerIconWrap: {
+    width: 56, height: 56, borderRadius: 18,
+    alignItems: 'center', justifyContent: 'center', marginBottom: 12,
+  },
+  brandLabel: {
+    fontSize: 14, fontWeight: '900', letterSpacing: 4, marginBottom: 4,
   },
   title: {
     fontSize: 28,
     fontWeight: '800',
+    marginBottom: 12,
   },
   enableButton: {
     flexDirection: 'row',
@@ -462,7 +466,14 @@ const styles = StyleSheet.create({
   },
   effectSlider: {
     flex: 1,
-    marginHorizontal: 12,
+    marginHorizontal: 8,
+  },
+  effectBtn: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   sliderTrack: {
     height: 6,

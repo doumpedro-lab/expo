@@ -3,10 +3,15 @@ import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme, NIDALUM_COLORS } from '../../src/contexts/ThemeContext';
 import { View, StyleSheet, Platform } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import MiniPlayer from '../../src/components/MiniPlayer';
 
 export default function TabLayout() {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+
+  // Ensure enough bottom padding for system nav (at least 20px on Android)
+  const bottomPad = Math.max(insets.bottom, Platform.OS === 'android' ? 20 : 25);
 
   const getTabBarIcon = (name: string, focused: boolean) => {
     const iconColor = focused ? colors.primary : colors.textSecondary;
@@ -37,8 +42,8 @@ export default function TabLayout() {
             backgroundColor: NIDALUM_COLORS.surface,
             borderTopColor: NIDALUM_COLORS.border,
             borderTopWidth: 1,
-            height: Platform.OS === 'ios' ? 85 : 70,
-            paddingBottom: Platform.OS === 'ios' ? 25 : 10,
+            height: Platform.OS === 'ios' ? 85 : 70 + bottomPad,
+            paddingBottom: bottomPad,
             paddingTop: 10,
           },
           tabBarActiveTintColor: colors.primary,

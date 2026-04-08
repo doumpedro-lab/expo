@@ -30,6 +30,7 @@ interface AudioContextType {
   skipNext: () => Promise<void>;
   skipPrevious: () => Promise<void>;
   setVolume: (volume: number) => Promise<void>;
+  toggleFavorite: (trackId: string) => void;
   
   // Settings
   settings: UserSettings;
@@ -156,11 +157,21 @@ export function AudioProvider({ children }: { children: ReactNode }) {
     try {
       setIsLoading(true);
       
-      // Unload previous sound
+      // CRITICAL: Stop and unload previous sound completely
       if (soundRef.current) {
-        await soundRef.current.unloadAsync();
+        try {
+          await soundRef.current.stopAsync();
+        } catch (e) { /* ignore if already stopped */ }
+        try {
+          await soundRef.current.unloadAsync();
+        } catch (e) { /* ignore */ }
         soundRef.current = null;
       }
+
+      // Reset state
+      setIsPlaying(false);
+      setPosition(0);
+      setDuration(0);
 
       // Set queue if provided
       if (newQueue) {
@@ -170,9 +181,9 @@ export function AudioProvider({ children }: { children: ReactNode }) {
 
       setCurrentTrack(track);
 
-      // Check if track has a valid URI
+      // Demo tracks don't have URIs — just set the track info
       if (!track.uri) {
-        console.log('Demo track - no playback available');
+        setDuration(track.duration || 0);
         setIsLoading(false);
         return;
       }
@@ -295,6 +306,15 @@ export function AudioProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  const toggleFavorite = (trackId: string) => {
+    setTracks(prev => prev.map(t =>
+      t.id === trackId ? { ...t, is_favorite: !t.is_favorite } : t
+    ));
+    if (currentTrack && currentTrack.id === trackId) {
+      setCurrentTrack({ ...currentTrack, is_favorite: !currentTrack.is_favorite });
+    }
+  };
+
   const setRepeatMode = (mode: 'off' | 'one' | 'all') => {
     setRepeatModeState(mode);
     updateSettings({ repeatMode: mode });
@@ -331,6 +351,7 @@ export function AudioProvider({ children }: { children: ReactNode }) {
         setRepeatMode,
         shuffle,
         setShuffle,
+        toggleFavorite,
         equalizerPreset,
         setEqualizerPreset,
       }}

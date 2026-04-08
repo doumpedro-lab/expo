@@ -1,402 +1,334 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import {
   View,
   Text,
   StyleSheet,
-  ScrollView,
   TouchableOpacity,
+  ScrollView,
+  Image,
+  FlatList,
   TextInput,
+  Alert,
   RefreshControl,
-  Dimensions,
-  Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import * as MediaLibrary from 'expo-media-library';
 import { useTheme, NIDALUM_COLORS } from '../../src/contexts/ThemeContext';
 import { useAudio } from '../../src/contexts/AudioContext';
-import TrackItem from '../../src/components/TrackItem';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Track } from '../../src/types';
-import { router } from 'expo-router';
 
-const { width } = Dimensions.get('window');
+// 12 demo tracks with real Unsplash artwork
+const DEMO_TRACKS: Track[] = [
+  {
+    id: 'demo_1', title: 'Neon Dreams', artist: 'Synthwave Collective',
+    album: 'Midnight City', duration: 247, uri: '',
+    artwork: 'https://images.unsplash.com/photo-1614149162883-504ce4d13909?w=300&h=300&fit=crop',
+    genre: 'Synthwave', mood: 'energetic', energy: 85, tempo: 118,
+  },
+  {
+    id: 'demo_2', title: 'Digital Rain', artist: 'Cyber Protocol',
+    album: 'Matrix OST', duration: 312, uri: '',
+    artwork: 'https://images.unsplash.com/photo-1550745165-9bc0b252726f?w=300&h=300&fit=crop',
+    genre: 'Electronic', mood: 'focus', energy: 70, tempo: 128,
+  },
+  {
+    id: 'demo_3', title: 'Stellar Voyage', artist: 'Cosmos Audio',
+    album: 'Deep Space', duration: 424, uri: '',
+    artwork: 'https://images.unsplash.com/photo-1462331940025-496dfbfc7564?w=300&h=300&fit=crop',
+    genre: 'Space Ambient', mood: 'relaxed', energy: 25, tempo: 72,
+  },
+  {
+    id: 'demo_4', title: 'Bass Reactor', artist: 'SubFreq',
+    album: 'Drop Zone', duration: 198, uri: '',
+    artwork: 'https://images.unsplash.com/photo-1571974599782-87624638275e?w=300&h=300&fit=crop',
+    genre: 'Drum & Bass', mood: 'energetic', energy: 95, tempo: 174,
+  },
+  {
+    id: 'demo_5', title: 'Sunset Memories', artist: 'ChillMaster',
+    album: 'Golden Hour', duration: 285, uri: '',
+    artwork: 'https://images.unsplash.com/photo-1506157786151-b8491531f063?w=300&h=300&fit=crop',
+    genre: 'Chillwave', mood: 'nostalgic', energy: 40, tempo: 92,
+  },
+  {
+    id: 'demo_6', title: 'Pulse Width', artist: 'Analog Dreams',
+    album: 'Modular', duration: 334, uri: '',
+    artwork: 'https://images.unsplash.com/photo-1511379938547-c1f69419868d?w=300&h=300&fit=crop',
+    genre: 'Electronic', mood: 'focus', energy: 65, tempo: 120,
+  },
+  {
+    id: 'demo_7', title: 'Northern Lights', artist: 'Aurora Borealis',
+    album: 'Arctic Glow', duration: 456, uri: '',
+    artwork: 'https://images.unsplash.com/photo-1483086431886-3590a88317fe?w=300&h=300&fit=crop',
+    genre: 'Ambient', mood: 'chill', energy: 20, tempo: 68,
+  },
+  {
+    id: 'demo_8', title: 'Chrome Future', artist: 'RetroWave',
+    album: 'Year 2099', duration: 265, uri: '',
+    artwork: 'https://images.unsplash.com/photo-1504898770365-14faca6a7320?w=300&h=300&fit=crop',
+    genre: 'Synthwave', mood: 'energetic', energy: 80, tempo: 126,
+  },
+  {
+    id: 'demo_9', title: 'Ocean Floor', artist: 'Deep Blue',
+    album: 'Abyss', duration: 378, uri: '',
+    artwork: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=300&h=300&fit=crop',
+    genre: 'Ambient', mood: 'relaxed', energy: 15, tempo: 60,
+  },
+  {
+    id: 'demo_10', title: 'Voltage', artist: 'ElectroPulse',
+    album: 'High Tension', duration: 210, uri: '',
+    artwork: 'https://images.unsplash.com/photo-1493225457124-a3eb161ffa5f?w=300&h=300&fit=crop',
+    genre: 'Electronic', mood: 'energetic', energy: 90, tempo: 140,
+  },
+  {
+    id: 'demo_11', title: 'Moonlit Walk', artist: 'NightOwl',
+    album: 'After Dark', duration: 302, uri: '',
+    artwork: 'https://images.unsplash.com/photo-1514525253161-7a46d19cd819?w=300&h=300&fit=crop',
+    genre: 'Chillwave', mood: 'chill', energy: 35, tempo: 88,
+  },
+  {
+    id: 'demo_12', title: 'Gravity Well', artist: 'Dark Matter',
+    album: 'Event Horizon', duration: 520, uri: '',
+    artwork: 'https://images.unsplash.com/photo-1419242902214-272b3f66ee7a?w=300&h=300&fit=crop',
+    genre: 'Space Ambient', mood: 'focus', energy: 30, tempo: 76,
+  },
+];
 
 export default function LibraryScreen() {
   const { colors } = useTheme();
-  const { playTrack, currentTrack, tracks, setTracks, loadLocalTracks } = useAudio();
+  const { playTrack, currentTrack, isPlaying, tracks, setTracks } = useAudio();
   const [searchQuery, setSearchQuery] = useState('');
+  const [activeFilter, setActiveFilter] = useState('all');
   const [refreshing, setRefreshing] = useState(false);
-  const [filter, setFilter] = useState<'all' | 'favorites' | 'recent'>('all');
-  const [permissionGranted, setPermissionGranted] = useState(false);
-  const [viewMode, setViewMode] = useState<'list' | 'grid'>('list');
 
-  useEffect(() => {
-    requestPermission();
+  // Always show demo tracks
+  const allTracks = DEMO_TRACKS;
+
+  const onRefresh = useCallback(() => {
+    setRefreshing(true);
+    setTimeout(() => setRefreshing(false), 800);
   }, []);
 
-  const requestPermission = async () => {
-    const { status } = await MediaLibrary.requestPermissionsAsync();
-    if (status === 'granted') {
-      setPermissionGranted(true);
-      loadLocalTracks();
-    } else {
-      addDemoTracks();
-    }
-  };
+  const FILTERS = [
+    { id: 'all', label: 'Tout' },
+    { id: 'Synthwave', label: 'Synthwave' },
+    { id: 'Electronic', label: 'Electronic' },
+    { id: 'Ambient', label: 'Ambient' },
+    { id: 'Chillwave', label: 'Chillwave' },
+    { id: 'Drum & Bass', label: 'Drum & Bass' },
+  ];
 
-  const addDemoTracks = () => {
-    const demoTracks: Track[] = [
-      {
-        id: '1',
-        title: 'Neon Dreams',
-        artist: 'NIDALUM Audio',
-        album: 'Cyber Nights',
-        duration: 245,
-        uri: '',
-        genre: 'Synthwave',
-        is_favorite: true,
-        play_count: 142,
-        mood: 'energetic',
-        energy: 85,
-        tempo: 128,
-      },
-      {
-        id: '2',
-        title: 'Midnight Protocol',
-        artist: 'Digital Pulse',
-        album: 'Neural Network',
-        duration: 312,
-        uri: '',
-        genre: 'Electronic',
-        is_favorite: true,
-        play_count: 89,
-        mood: 'chill',
-        energy: 60,
-        tempo: 100,
-      },
-      {
-        id: '3',
-        title: 'Aurora Borealis',
-        artist: 'Ambient Waves',
-        album: 'Northern Lights',
-        duration: 428,
-        uri: '',
-        genre: 'Ambient',
-        is_favorite: false,
-        play_count: 67,
-        mood: 'relaxed',
-        energy: 30,
-        tempo: 70,
-      },
-      {
-        id: '4',
-        title: 'Quantum Leap',
-        artist: 'Bass Mechanics',
-        album: 'Particle Physics',
-        duration: 195,
-        uri: '',
-        genre: 'Drum & Bass',
-        is_favorite: true,
-        play_count: 234,
-        mood: 'energetic',
-        energy: 95,
-        tempo: 174,
-      },
-      {
-        id: '5',
-        title: 'Deep Space Nine',
-        artist: 'Stellar Drift',
-        album: 'Cosmos',
-        duration: 367,
-        uri: '',
-        genre: 'Space Ambient',
-        is_favorite: false,
-        play_count: 45,
-        mood: 'chill',
-        energy: 25,
-        tempo: 60,
-      },
-      {
-        id: '6',
-        title: 'Binary Sunset',
-        artist: 'Circuit Breaker',
-        album: 'Digital Horizons',
-        duration: 283,
-        uri: '',
-        genre: 'Chillwave',
-        is_favorite: true,
-        play_count: 178,
-        mood: 'nostalgic',
-        energy: 55,
-        tempo: 90,
-      },
-    ];
-    setTracks(demoTracks);
-  };
-
-  const onRefresh = useCallback(async () => {
-    setRefreshing(true);
-    if (permissionGranted) {
-      await loadLocalTracks();
-    }
-    setRefreshing(false);
-  }, [permissionGranted]);
-
-  const filteredTracks = tracks.filter((track) => {
-    const matchesSearch =
-      track.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      track.artist.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (track.album && track.album.toLowerCase().includes(searchQuery.toLowerCase()));
-
-    if (filter === 'favorites') return matchesSearch && track.is_favorite;
-    if (filter === 'recent') return matchesSearch && (track.play_count || 0) > 0;
-    return matchesSearch;
+  const filteredTracks = allTracks.filter((t) => {
+    const matchesSearch = !searchQuery ||
+      t.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      t.artist.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesFilter = activeFilter === 'all' || t.genre === activeFilter;
+    return matchesSearch && matchesFilter;
   });
 
-  const sortedTracks = [...filteredTracks].sort((a, b) => {
-    if (filter === 'recent') return (b.play_count || 0) - (a.play_count || 0);
-    return a.title.localeCompare(b.title);
-  });
+  const handlePlay = (track: Track) => {
+    playTrack(track, allTracks);
+  };
 
-  const FilterButton = ({ type, label, icon }: { type: typeof filter; label: string; icon: string }) => (
-    <TouchableOpacity
-      style={[
-        styles.filterButton,
-        { 
-          backgroundColor: filter === type ? colors.primary : NIDALUM_COLORS.surface,
-          borderColor: filter === type ? colors.primary : NIDALUM_COLORS.border,
-          shadowColor: filter === type ? colors.primary : 'transparent',
-          shadowOffset: { width: 0, height: 0 },
-          shadowOpacity: filter === type ? 0.5 : 0,
-          shadowRadius: 8,
-          elevation: filter === type ? 8 : 0,
-        },
-      ]}
-      onPress={() => setFilter(type)}
-    >
-      <Ionicons
-        name={icon as any}
-        size={14}
-        color={filter === type ? NIDALUM_COLORS.background : colors.textSecondary}
-      />
-      <Text
-        style={[
-          styles.filterButtonText,
-          { color: filter === type ? NIDALUM_COLORS.background : colors.textSecondary },
-        ]}
+  const fmtDuration = (s: number) => {
+    const m = Math.floor(s / 60);
+    const sec = Math.floor(s % 60);
+    return `${m}:${sec.toString().padStart(2, '0')}`;
+  };
+
+  const renderTrack = ({ item }: { item: Track }) => {
+    const isActive = currentTrack?.id === item.id;
+
+    return (
+      <TouchableOpacity
+        style={[styles.trackCard, { backgroundColor: isActive ? colors.primary + '15' : NIDALUM_COLORS.surface }]}
+        onPress={() => handlePlay(item)}
+        activeOpacity={0.7}
       >
-        {label}
-      </Text>
-    </TouchableOpacity>
-  );
+        {/* Album Art */}
+        <View style={styles.trackArt}>
+          {item.artwork ? (
+            <Image source={{ uri: item.artwork }} style={styles.trackArtImage} />
+          ) : (
+            <View style={[styles.trackArtFallback, { backgroundColor: colors.primary + '20' }]}>
+              <Ionicons name="musical-note" size={22} color={colors.primary} />
+            </View>
+          )}
+          {isActive && (
+            <View style={[styles.playingOverlay, { backgroundColor: 'rgba(0,0,0,0.5)' }]}>
+              <Ionicons name={isPlaying ? 'pause' : 'play'} size={18} color={colors.primary} />
+            </View>
+          )}
+        </View>
+
+        {/* Info */}
+        <View style={styles.trackInfo}>
+          <Text style={[styles.trackTitle, { color: isActive ? colors.primary : colors.text }]} numberOfLines={1}>
+            {item.title}
+          </Text>
+          <Text style={[styles.trackArtist, { color: colors.textSecondary }]} numberOfLines={1}>
+            {item.artist} • {item.album}
+          </Text>
+          <View style={styles.trackMeta}>
+            {item.genre && (
+              <View style={[styles.genrePill, { backgroundColor: (isActive ? colors.primary : NIDALUM_COLORS.secondary) + '20' }]}>
+                <Text style={[styles.genreText, { color: isActive ? colors.primary : NIDALUM_COLORS.secondary }]}>
+                  {item.genre}
+                </Text>
+              </View>
+            )}
+            <Text style={[styles.trackDuration, { color: colors.textSecondary }]}>
+              {fmtDuration(item.duration)}
+            </Text>
+          </View>
+        </View>
+
+        <Ionicons name="ellipsis-vertical" size={18} color={colors.textSecondary} />
+      </TouchableOpacity>
+    );
+  };
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: NIDALUM_COLORS.background }]}>
-      {/* Header Gradient */}
       <LinearGradient
-        colors={[colors.primary + '20', 'transparent']}
-        style={styles.headerGradient}
+        colors={[colors.primary + '25', NIDALUM_COLORS.secondary + '08', 'transparent']}
+        style={styles.gradient}
       />
-      
+
       {/* Header */}
       <View style={styles.header}>
-        <View style={styles.headerLeft}>
-          <Text style={[styles.title, { color: colors.primary }]}>NIDALUM</Text>
-          <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-            {tracks.length} tracks • Hi-Res Ready
-          </Text>
+        <View style={[styles.headerIcon, { backgroundColor: colors.primary + '20' }]}>
+          <Ionicons name="library" size={28} color={colors.primary} />
         </View>
-        <TouchableOpacity 
-          style={[styles.settingsButton, { backgroundColor: NIDALUM_COLORS.surface }]}
-          onPress={() => router.push('/settings')}
-        >
-          <Ionicons name="settings-outline" size={22} color={colors.primary} />
-        </TouchableOpacity>
+        <Text style={[styles.brandName, { color: colors.primary }]}>NIDALUM</Text>
+        <Text style={[styles.headerTitle, { color: colors.text }]}>Bibliothèque</Text>
+        <Text style={[styles.headerSub, { color: colors.textSecondary }]}>
+          {allTracks.length} titres
+        </Text>
       </View>
 
-      {/* Search Bar */}
-      <View style={[styles.searchContainer, { backgroundColor: NIDALUM_COLORS.surface, borderColor: NIDALUM_COLORS.border }]}>
-        <Ionicons name="search" size={20} color={colors.primary} />
-        <TextInput
-          style={[styles.searchInput, { color: colors.text }]}
-          placeholder="Search tracks, artists, albums..."
-          placeholderTextColor={colors.textSecondary}
-          value={searchQuery}
-          onChangeText={setSearchQuery}
-        />
-        {searchQuery.length > 0 && (
-          <TouchableOpacity onPress={() => setSearchQuery('')}>
-            <Ionicons name="close-circle" size={20} color={colors.textSecondary} />
-          </TouchableOpacity>
-        )}
-      </View>
-
-      {/* Filter Buttons */}
-      <View style={styles.filterContainer}>
-        <FilterButton type="all" label="All" icon="musical-notes" />
-        <FilterButton type="favorites" label="Favorites" icon="heart" />
-        <FilterButton type="recent" label="Recent" icon="time" />
-        <View style={styles.viewToggle}>
-          <TouchableOpacity onPress={() => setViewMode('list')}>
-            <Ionicons 
-              name="list" 
-              size={20} 
-              color={viewMode === 'list' ? colors.primary : colors.textSecondary} 
-            />
-          </TouchableOpacity>
+      {/* Search */}
+      <View style={styles.searchSection}>
+        <View style={[styles.searchBar, { backgroundColor: NIDALUM_COLORS.surface }]}>
+          <Ionicons name="search" size={18} color={colors.textSecondary} />
+          <TextInput
+            style={[styles.searchInput, { color: colors.text }]}
+            placeholder="Rechercher un titre, artiste..."
+            placeholderTextColor={colors.textSecondary}
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+          />
+          {searchQuery.length > 0 && (
+            <TouchableOpacity onPress={() => setSearchQuery('')}>
+              <Ionicons name="close-circle" size={18} color={colors.textSecondary} />
+            </TouchableOpacity>
+          )}
         </View>
       </View>
+
+      {/* Filters */}
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.filterRow}
+        decelerationRate="fast"
+      >
+        {FILTERS.map((f) => (
+          <TouchableOpacity
+            key={f.id}
+            style={[
+              styles.filterPill,
+              {
+                backgroundColor: activeFilter === f.id ? colors.primary : NIDALUM_COLORS.surface,
+                borderColor: activeFilter === f.id ? colors.primary : NIDALUM_COLORS.border,
+              },
+            ]}
+            onPress={() => setActiveFilter(f.id)}
+          >
+            <Text
+              style={[
+                styles.filterText,
+                { color: activeFilter === f.id ? NIDALUM_COLORS.background : colors.text },
+              ]}
+            >
+              {f.label}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </ScrollView>
 
       {/* Track List */}
-      <ScrollView
-        style={styles.trackList}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-            tintColor={colors.primary}
-          />
-        }
+      <FlatList
+        data={filteredTracks}
+        renderItem={renderTrack}
+        keyExtractor={(item) => item.id}
+        contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.trackListContent}
-      >
-        {sortedTracks.length === 0 ? (
+        decelerationRate="normal"
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />
+        }
+        ListEmptyComponent={
           <View style={styles.emptyState}>
-            <View style={[styles.emptyIconContainer, { backgroundColor: NIDALUM_COLORS.surface }]}>
-              <Ionicons name="musical-notes-outline" size={48} color={colors.primary} />
-            </View>
-            <Text style={[styles.emptyText, { color: colors.text }]}>
-              {searchQuery ? 'No tracks found' : 'Your library is empty'}
-            </Text>
-            <Text style={[styles.emptySubtext, { color: colors.textSecondary }]}>
-              {!permissionGranted && 'Grant media access to see your music'}
-            </Text>
+            <Ionicons name="search" size={48} color={colors.textSecondary} />
+            <Text style={[styles.emptyText, { color: colors.textSecondary }]}>Aucun résultat</Text>
           </View>
-        ) : (
-          sortedTracks.map((track, index) => (
-            <TrackItem
-              key={track.id}
-              track={track}
-              index={index}
-              isPlaying={currentTrack?.id === track.id}
-              onPress={() => playTrack(track, sortedTracks)}
-            />
-          ))
-        )}
-        <View style={{ height: 150 }} />
-      </ScrollView>
+        }
+      />
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
+  container: { flex: 1 },
+  gradient: { position: 'absolute', top: 0, left: 0, right: 0, height: 350 },
+
+  header: { alignItems: 'center', paddingTop: 16, paddingBottom: 16 },
+  headerIcon: {
+    width: 56, height: 56, borderRadius: 18,
+    alignItems: 'center', justifyContent: 'center', marginBottom: 12,
   },
-  headerGradient: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 200,
+  brandName: { fontSize: 14, fontWeight: '900', letterSpacing: 4, marginBottom: 4 },
+  headerTitle: { fontSize: 28, fontWeight: '800' },
+  headerSub: { fontSize: 13, marginTop: 4 },
+
+  searchSection: { paddingHorizontal: 20, marginBottom: 12 },
+  searchBar: {
+    flexDirection: 'row', alignItems: 'center',
+    borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12, gap: 10,
   },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    paddingHorizontal: 20,
-    paddingTop: 10,
-    paddingBottom: 15,
+  searchInput: { flex: 1, fontSize: 14 },
+
+  filterRow: { paddingHorizontal: 20, gap: 8, marginBottom: 12, paddingBottom: 4 },
+  filterPill: {
+    paddingHorizontal: 16, paddingVertical: 8,
+    borderRadius: 20, borderWidth: 1,
   },
-  headerLeft: {
-    flex: 1,
+  filterText: { fontSize: 12, fontWeight: '700' },
+
+  listContent: { paddingHorizontal: 20, paddingBottom: 140 },
+
+  trackCard: {
+    flexDirection: 'row', alignItems: 'center',
+    borderRadius: 16, padding: 12, marginBottom: 8, gap: 12,
   },
-  title: {
-    fontSize: 32,
-    fontWeight: '900',
-    letterSpacing: 4,
+  trackArt: { width: 56, height: 56, borderRadius: 12, overflow: 'hidden', position: 'relative' },
+  trackArtImage: { width: 56, height: 56 },
+  trackArtFallback: {
+    width: 56, height: 56, alignItems: 'center', justifyContent: 'center', borderRadius: 12,
   },
-  subtitle: {
-    fontSize: 13,
-    marginTop: 4,
-    letterSpacing: 0.5,
+  playingOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: 'center', justifyContent: 'center', borderRadius: 12,
   },
-  settingsButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  searchContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginHorizontal: 20,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderRadius: 12,
-    borderWidth: 1,
-    marginBottom: 16,
-  },
-  searchInput: {
-    flex: 1,
-    marginLeft: 12,
-    fontSize: 15,
-    fontWeight: '500',
-  },
-  filterContainer: {
-    flexDirection: 'row',
-    paddingHorizontal: 20,
-    marginBottom: 16,
-    gap: 10,
-    alignItems: 'center',
-  },
-  filterButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 20,
-    borderWidth: 1,
-    gap: 6,
-  },
-  filterButtonText: {
-    fontSize: 12,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  viewToggle: {
-    marginLeft: 'auto',
-  },
-  trackList: {
-    flex: 1,
-  },
-  trackListContent: {
-    paddingHorizontal: 20,
-  },
-  emptyState: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingTop: 80,
-  },
-  emptyIconContainer: {
-    width: 100,
-    height: 100,
-    borderRadius: 50,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 20,
-  },
-  emptyText: {
-    fontSize: 18,
-    fontWeight: '700',
-  },
-  emptySubtext: {
-    fontSize: 14,
-    marginTop: 8,
-    textAlign: 'center',
-  },
+  trackInfo: { flex: 1 },
+  trackTitle: { fontSize: 15, fontWeight: '700' },
+  trackArtist: { fontSize: 12, marginTop: 2 },
+  trackMeta: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 },
+  genrePill: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6 },
+  genreText: { fontSize: 10, fontWeight: '700', letterSpacing: 0.5 },
+  trackDuration: { fontSize: 11 },
+
+  emptyState: { alignItems: 'center', paddingTop: 60, gap: 12 },
+  emptyText: { fontSize: 15, fontWeight: '600' },
 });
