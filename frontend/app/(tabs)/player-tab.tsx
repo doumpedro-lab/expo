@@ -47,6 +47,8 @@ export default function PlayerTabScreen() {
     setRepeatMode,
     shuffle,
     setShuffle,
+    dspActive,
+    setDspActive,
     toggleFavorite,
   } = useAudio();
 
@@ -209,6 +211,24 @@ export default function PlayerTabScreen() {
             </View>
           </View>
 
+          {/* DSP Active Badge */}
+          {dspActive && (
+            <View style={styles.section}>
+              <TouchableOpacity
+                style={[styles.dspBadge, { backgroundColor: NIDALUM_COLORS.primary + '15', borderColor: NIDALUM_COLORS.primary + '40' }]}
+                onPress={() => setDspActive(!dspActive)}
+                activeOpacity={0.7}
+              >
+                <Animated.View style={[styles.dspDot, { backgroundColor: colors.primary }, glowAnim]} />
+                <Ionicons name="pulse" size={16} color={colors.primary} />
+                <Text style={[styles.dspText, { color: colors.primary }]}>IA DSP ACTIVE</Text>
+                <Text style={[styles.dspGenre, { color: colors.textSecondary }]}>
+                  Optimise pour {currentTrack.genre || 'ce genre'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          )}
+
           {/* Seekbar */}
           <View style={styles.section}>
             <View style={[styles.seekCard, { backgroundColor: NIDALUM_COLORS.surface }]}>
@@ -325,6 +345,16 @@ const styles = StyleSheet.create({
   },
   actionIcon: { width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   actionLabel: { flex: 1, marginLeft: 14, fontSize: 15, fontWeight: '800' },
+
+  /* DSP Badge */
+  dspBadge: {
+    flexDirection: 'row', alignItems: 'center',
+    borderRadius: 14, paddingHorizontal: 16, paddingVertical: 12,
+    borderWidth: 1, gap: 8,
+  },
+  dspDot: { width: 8, height: 8, borderRadius: 4 },
+  dspText: { fontSize: 12, fontWeight: '800', letterSpacing: 1 },
+  dspGenre: { fontSize: 11, flex: 1, textAlign: 'right' },
 
   /* Empty */
   emptyState: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 32 },

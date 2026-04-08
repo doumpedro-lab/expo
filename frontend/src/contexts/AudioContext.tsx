@@ -32,6 +32,10 @@ interface AudioContextType {
   setVolume: (volume: number) => Promise<void>;
   toggleFavorite: (trackId: string) => void;
   
+  // DSP
+  dspActive: boolean;
+  setDspActive: (active: boolean) => void;
+  
   // Settings
   settings: UserSettings;
   updateSettings: (settings: Partial<UserSettings>) => void;
@@ -80,6 +84,7 @@ export function AudioProvider({ children }: { children: ReactNode }) {
   const [shuffle, setShuffleState] = useState(false);
   
   const [equalizerPreset, setEqualizerPreset] = useState<EqualizerPreset | null>(null);
+  const [dspActive, setDspActive] = useState(true);
 
   // Initialize audio mode
   useEffect(() => {
@@ -352,6 +357,8 @@ export function AudioProvider({ children }: { children: ReactNode }) {
         shuffle,
         setShuffle,
         toggleFavorite,
+        dspActive,
+        setDspActive,
         equalizerPreset,
         setEqualizerPreset,
       }}

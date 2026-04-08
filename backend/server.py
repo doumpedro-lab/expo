@@ -1,4 +1,5 @@
-from fastapi import FastAPI, APIRouter, HTTPException, UploadFile, File, Form
+from fastapi import FastAPI, APIRouter, HTTPException, UploadFile, File, Form, Depends
+from fastapi.staticfiles import StaticFiles
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -8,12 +9,18 @@ from pathlib import Path
 from pydantic import BaseModel, Field
 from typing import List, Optional, Dict, Any
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta
 import base64
+import bcrypt
+import jwt
 from emergentintegrations.llm.chat import LlmChat, UserMessage
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
+
+JWT_SECRET = os.environ.get('JWT_SECRET', 'nidalum-secret-key-change-in-production')
+JWT_ALGORITHM = 'HS256'
+JWT_EXPIRATION_HOURS = 72
 
 # MongoDB connection
 mongo_url = os.environ['MONGO_URL']
@@ -25,6 +32,11 @@ EMERGENT_LLM_KEY = os.environ.get('EMERGENT_LLM_KEY', '')
 
 # Create the main app
 app = FastAPI(title="NIDALUM API", version="1.0.0")
+
+# Mount static audio files
+audio_dir = ROOT_DIR / 'audio'
+if audio_dir.exists():
+    app.mount("/api/audio", StaticFiles(directory=str(audio_dir)), name="audio")
 
 # Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
@@ -148,6 +160,164 @@ class AIRecommendationRequest(BaseModel):
     mood: Optional[str] = None
     activity: Optional[str] = None
     num_tracks: int = 10
+
+# ============== AUTH MODELS ==============
+
+class UserRegister(BaseModel):
+    name: str
+    email: str
+    password: str
+
+class UserLogin(BaseModel):
+    email: str
+    password: str
+
+class ForgotPasswordRequest(BaseModel):
+    email: str
+
+class ResetPasswordRequest(BaseModel):
+    token: str
+    new_password: str
+
+# ============== AUTH HELPERS ==============
+
+def hash_password(password: str) -> str:
+    return bcrypt.hashpw(password.encode('utf-8'), bcrypt.gensalt()).decode('utf-8')
+
+def verify_password(password: str, hashed: str) -> bool:
+    return bcrypt.checkpw(password.encode('utf-8'), hashed.encode('utf-8'))
+
+def create_token(user_id: str, email: str) -> str:
+    payload = {
+        'user_id': user_id,
+        'email': email,
+        'exp': datetime.utcnow() + timedelta(hours=JWT_EXPIRATION_HOURS),
+        'iat': datetime.utcnow(),
+    }
+    return jwt.encode(payload, JWT_SECRET, algorithm=JWT_ALGORITHM)
+
+def decode_token(token: str) -> dict:
+    try:
+        return jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
+    except jwt.ExpiredSignatureError:
+        raise HTTPException(status_code=401, detail="Token expiré")
+    except jwt.InvalidTokenError:
+        raise HTTPException(status_code=401, detail="Token invalide")
+
+# ============== AUTH ROUTES ==============
+
+@api_router.post("/auth/register")
+async def register(data: UserRegister):
+    # Check if email already exists
+    existing = await db.users.find_one({"email": data.email.lower()})
+    if existing:
+        raise HTTPException(status_code=400, detail="Cet email est déjà utilisé")
+    
+    user_id = str(uuid.uuid4())
+    user = {
+        "id": user_id,
+        "name": data.name,
+        "email": data.email.lower(),
+        "password": hash_password(data.password),
+        "created_at": datetime.utcnow(),
+        "is_google": False,
+    }
+    await db.users.insert_one(user)
+    
+    token = create_token(user_id, data.email.lower())
+    return {
+        "token": token,
+        "user": {"id": user_id, "name": data.name, "email": data.email.lower()}
+    }
+
+@api_router.post("/auth/login")
+async def login(data: UserLogin):
+    user = await db.users.find_one({"email": data.email.lower()})
+    if not user:
+        raise HTTPException(status_code=401, detail="Email ou mot de passe incorrect")
+    
+    if not verify_password(data.password, user["password"]):
+        raise HTTPException(status_code=401, detail="Email ou mot de passe incorrect")
+    
+    token = create_token(user["id"], user["email"])
+    return {
+        "token": token,
+        "user": {"id": user["id"], "name": user["name"], "email": user["email"]}
+    }
+
+@api_router.post("/auth/forgot-password")
+async def forgot_password(data: ForgotPasswordRequest):
+    user = await db.users.find_one({"email": data.email.lower()})
+    if not user:
+        # Don't reveal if email exists
+        return {"message": "Si cet email existe, un lien de réinitialisation a été envoyé"}
+    
+    # Generate reset token
+    reset_token = str(uuid.uuid4())
+    await db.password_resets.insert_one({
+        "token": reset_token,
+        "email": data.email.lower(),
+        "created_at": datetime.utcnow(),
+        "expires_at": datetime.utcnow() + timedelta(hours=1),
+    })
+    
+    # In production, send email here
+    logger.info(f"Password reset token for {data.email}: {reset_token}")
+    return {"message": "Si cet email existe, un lien de réinitialisation a été envoyé", "reset_token": reset_token}
+
+@api_router.post("/auth/reset-password")
+async def reset_password(data: ResetPasswordRequest):
+    reset = await db.password_resets.find_one({
+        "token": data.token,
+        "expires_at": {"$gt": datetime.utcnow()}
+    })
+    if not reset:
+        raise HTTPException(status_code=400, detail="Token invalide ou expiré")
+    
+    await db.users.update_one(
+        {"email": reset["email"]},
+        {"$set": {"password": hash_password(data.new_password)}}
+    )
+    await db.password_resets.delete_one({"token": data.token})
+    return {"message": "Mot de passe réinitialisé avec succès"}
+
+@api_router.post("/auth/google")
+async def google_auth(data: dict):
+    """Google Sign-In - creates or retrieves user from Google token info"""
+    email = data.get("email", "").lower()
+    name = data.get("name", "Utilisateur Google")
+    google_id = data.get("google_id", "")
+    
+    if not email:
+        raise HTTPException(status_code=400, detail="Email requis")
+    
+    user = await db.users.find_one({"email": email})
+    if not user:
+        user_id = str(uuid.uuid4())
+        user = {
+            "id": user_id,
+            "name": name,
+            "email": email,
+            "password": hash_password(str(uuid.uuid4())),  # random password for Google users
+            "created_at": datetime.utcnow(),
+            "is_google": True,
+            "google_id": google_id,
+        }
+        await db.users.insert_one(user)
+    
+    token = create_token(user["id"], email)
+    return {
+        "token": token,
+        "user": {"id": user["id"], "name": user["name"], "email": user["email"]}
+    }
+
+@api_router.get("/auth/me")
+async def get_current_user(token: str):
+    payload = decode_token(token)
+    user = await db.users.find_one({"id": payload["user_id"]})
+    if not user:
+        raise HTTPException(status_code=404, detail="Utilisateur non trouvé")
+    return {"id": user["id"], "name": user["name"], "email": user["email"]}
 
 # ============== ROUTES ==============
 

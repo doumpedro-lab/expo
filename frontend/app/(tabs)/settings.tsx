@@ -14,6 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme, THEME_COLORS, NIDALUM_COLORS } from '../../src/contexts/ThemeContext';
 import { useAudio } from '../../src/contexts/AudioContext';
 import { useLicense } from '../../src/contexts/LicenseContext';
+import { useAuth } from '../../src/contexts/AuthContext';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import Animated, {
@@ -27,13 +28,14 @@ import Animated, {
 export default function SettingsScreen() {
   const { colors, theme, setTheme, accentColor, setAccentColor } = useTheme();
   const { settings, updateSettings } = useAudio();
-  const {
-    isLifetimePurchased,
-    isTrialActive,
-    trialDaysRemaining,
+  const { 
+    isLifetimePurchased, 
+    isTrialActive, 
+    trialDaysRemaining, 
     purchaseLifetime,
-    lifetimePrice,
+    lifetimePrice 
   } = useLicense();
+  const { user, logout } = useAuth();
   const [isPurchasing, setIsPurchasing] = useState(false);
 
   // Glow pulse — same rhythm as IA Studio DSP card
@@ -124,6 +126,12 @@ export default function SettingsScreen() {
     { icon: 'information-circle', title: 'Version', subtitle: isLifetimePurchased ? '1.0.0 – Lifetime' : '1.0.0 – Essai', color: colors.primary },
     { icon: 'heart', title: 'Noter NIDALUM', color: '#FF4466', onPress: () => Alert.alert('Merci !', 'Votre avis compte beaucoup.') },
     { icon: 'help-circle', title: 'Aide & Support', color: '#8B5CF6', onPress: () => Alert.alert('Support', 'support@nidalum.app') },
+    { icon: 'log-out', title: 'Deconnexion', subtitle: user?.email || '', color: '#FF4444', onPress: () => {
+      Alert.alert('Deconnexion', 'Voulez-vous vous deconnecter ?', [
+        { text: 'Annuler', style: 'cancel' },
+        { text: 'Oui', onPress: logout, style: 'destructive' },
+      ]);
+    }},
   ];
 
   const renderRow = (row: any, idx: number) => (
