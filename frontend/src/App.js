@@ -19,10 +19,40 @@ import {
   SpeakerHigh,
   SpeakerLow,
   SpeakerNone,
+  Sliders,
+  Waveform,
 } from "@phosphor-icons/react";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
+
+// Equalizer frequency bands (like Poweramp)
+const EQ_BANDS = [
+  { freq: 31, label: "31" },
+  { freq: 62, label: "62" },
+  { freq: 125, label: "125" },
+  { freq: 250, label: "250" },
+  { freq: 500, label: "500" },
+  { freq: 1000, label: "1K" },
+  { freq: 2000, label: "2K" },
+  { freq: 4000, label: "4K" },
+  { freq: 8000, label: "8K" },
+  { freq: 16000, label: "16K" },
+];
+
+// Preset equalizer settings
+const EQ_PRESETS = {
+  flat: { name: "Flat", gains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
+  bass_boost: { name: "Bass Boost", gains: [6, 5, 4, 2, 0, 0, 0, 0, 0, 0] },
+  treble_boost: { name: "Treble Boost", gains: [0, 0, 0, 0, 0, 1, 2, 4, 5, 6] },
+  vocal: { name: "Vocal", gains: [-2, -1, 0, 2, 4, 4, 3, 1, 0, -1] },
+  rock: { name: "Rock", gains: [4, 3, 1, 0, -1, 0, 2, 3, 4, 4] },
+  pop: { name: "Pop", gains: [-1, 0, 2, 4, 4, 2, 0, -1, -1, -1] },
+  jazz: { name: "Jazz", gains: [3, 2, 1, 2, -1, -1, 0, 1, 2, 3] },
+  classical: { name: "Classical", gains: [4, 3, 2, 1, -1, -1, 0, 2, 3, 4] },
+  electronic: { name: "Electronic", gains: [4, 3, 1, 0, -2, 0, 1, 3, 4, 4] },
+  hip_hop: { name: "Hip-Hop", gains: [5, 4, 2, 1, 0, -1, 0, 1, 2, 2] },
+};
 
 // Audio Context for single instance management
 const AudioContext = createContext(null);
@@ -37,11 +67,60 @@ const useAudio = () => {
 
 const AudioProvider = ({ children }) => {
   const audioRef = useRef(new Audio());
+  const audioContextRef = useRef(null);
+  const sourceNodeRef = useRef(null);
+  const eqFiltersRef = useRef([]);
+  const gainNodeRef = useRef(null);
+  const analyserRef = useRef(null);
+  
   const [currentTrack, setCurrentTrack] = useState(null);
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [volume, setVolume] = useState(0.7);
+  const [eqGains, setEqGains] = useState(EQ_PRESETS.flat.gains);
+  const [currentPreset, setCurrentPreset] = useState("flat");
+  const [isEqEnabled, setIsEqEnabled] = useState(true);
+  const [analyserData, setAnalyserData] = useState(new Uint8Array(32));
+
+  // Initialize Web Audio API
+  const initAudioContext = useCallback(() => {
+    if (audioContextRef.current) return;
+    
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    audioContextRef.current = new AudioCtx();
+    
+    // Create source node from audio element
+    sourceNodeRef.current = audioContextRef.current.createMediaElementSource(audioRef.current);
+    
+    // Create gain node for volume
+    gainNodeRef.current = audioContextRef.current.createGain();
+    gainNodeRef.current.gain.value = volume;
+    
+    // Create analyser for visualization
+    analyserRef.current = audioContextRef.current.createAnalyser();
+    analyserRef.current.fftSize = 64;
+    
+    // Create EQ filters (10-band parametric equalizer)
+    eqFiltersRef.current = EQ_BANDS.map((band, index) => {
+      const filter = audioContextRef.current.createBiquadFilter();
+      filter.type = index === 0 ? "lowshelf" : index === EQ_BANDS.length - 1 ? "highshelf" : "peaking";
+      filter.frequency.value = band.freq;
+      filter.Q.value = 1.4; // Quality factor
+      filter.gain.value = eqGains[index];
+      return filter;
+    });
+    
+    // Connect nodes: source -> filters -> gain -> analyser -> destination
+    let lastNode = sourceNodeRef.current;
+    eqFiltersRef.current.forEach(filter => {
+      lastNode.connect(filter);
+      lastNode = filter;
+    });
+    lastNode.connect(gainNodeRef.current);
+    gainNodeRef.current.connect(analyserRef.current);
+    analyserRef.current.connect(audioContextRef.current.destination);
+  }, [volume, eqGains]);
 
   useEffect(() => {
     const audio = audioRef.current;
@@ -61,8 +140,45 @@ const AudioProvider = ({ children }) => {
     };
   }, []);
 
+  // Update EQ filter gains when changed
+  useEffect(() => {
+    if (eqFiltersRef.current.length > 0 && isEqEnabled) {
+      eqFiltersRef.current.forEach((filter, index) => {
+        filter.gain.value = eqGains[index];
+      });
+    } else if (eqFiltersRef.current.length > 0) {
+      eqFiltersRef.current.forEach(filter => {
+        filter.gain.value = 0;
+      });
+    }
+  }, [eqGains, isEqEnabled]);
+
+  // Analyser animation loop
+  useEffect(() => {
+    if (!analyserRef.current || !isPlaying) return;
+    
+    let animationId;
+    const updateAnalyser = () => {
+      const dataArray = new Uint8Array(analyserRef.current.frequencyBinCount);
+      analyserRef.current.getByteFrequencyData(dataArray);
+      setAnalyserData(dataArray);
+      animationId = requestAnimationFrame(updateAnalyser);
+    };
+    updateAnalyser();
+    
+    return () => cancelAnimationFrame(animationId);
+  }, [isPlaying]);
+
   const playTrack = useCallback((track) => {
     const audio = audioRef.current;
+    
+    // Initialize audio context on first play (requires user interaction)
+    initAudioContext();
+    
+    // Resume audio context if suspended
+    if (audioContextRef.current?.state === "suspended") {
+      audioContextRef.current.resume();
+    }
     
     // Stop current audio before playing new one
     audio.pause();
@@ -70,7 +186,10 @@ const AudioProvider = ({ children }) => {
     
     // Set new source and play
     audio.src = track.audio_url;
-    audio.volume = volume;
+    audio.volume = 1; // Volume controlled by gain node
+    if (gainNodeRef.current) {
+      gainNodeRef.current.gain.value = volume;
+    }
     setCurrentTrack(track);
     
     audio.play().then(() => {
@@ -78,10 +197,16 @@ const AudioProvider = ({ children }) => {
     }).catch((err) => {
       console.error("Playback error:", err);
     });
-  }, [volume]);
+  }, [volume, initAudioContext]);
 
   const togglePlayPause = useCallback(() => {
     const audio = audioRef.current;
+    
+    // Resume audio context if needed
+    if (audioContextRef.current?.state === "suspended") {
+      audioContextRef.current.resume();
+    }
+    
     if (isPlaying) {
       audio.pause();
       setIsPlaying(false);
@@ -96,8 +221,33 @@ const AudioProvider = ({ children }) => {
   }, []);
 
   const changeVolume = useCallback((vol) => {
-    audioRef.current.volume = vol;
+    if (gainNodeRef.current) {
+      gainNodeRef.current.gain.value = vol;
+    } else {
+      audioRef.current.volume = vol;
+    }
     setVolume(vol);
+  }, []);
+
+  const setEqBandGain = useCallback((index, gain) => {
+    setEqGains(prev => {
+      const newGains = [...prev];
+      newGains[index] = gain;
+      return newGains;
+    });
+    setCurrentPreset("custom");
+  }, []);
+
+  const applyPreset = useCallback((presetKey) => {
+    const preset = EQ_PRESETS[presetKey];
+    if (preset) {
+      setEqGains(preset.gains);
+      setCurrentPreset(presetKey);
+    }
+  }, []);
+
+  const toggleEq = useCallback(() => {
+    setIsEqEnabled(prev => !prev);
   }, []);
 
   const value = {
@@ -106,11 +256,18 @@ const AudioProvider = ({ children }) => {
     currentTime,
     duration,
     volume,
+    eqGains,
+    currentPreset,
+    isEqEnabled,
+    analyserData,
     playTrack,
     togglePlayPause,
     seek,
     changeVolume,
     setCurrentTrack,
+    setEqBandGain,
+    applyPreset,
+    toggleEq,
   };
 
   return (
@@ -126,6 +283,192 @@ const formatTime = (seconds) => {
   const mins = Math.floor(seconds / 60);
   const secs = Math.floor(seconds % 60);
   return `${mins}:${secs.toString().padStart(2, "0")}`;
+};
+
+// Equalizer Component (like Poweramp)
+const Equalizer = ({ onClose }) => {
+  const { 
+    eqGains, 
+    currentPreset, 
+    isEqEnabled, 
+    analyserData,
+    setEqBandGain, 
+    applyPreset, 
+    toggleEq 
+  } = useAudio();
+  
+  return (
+    <div className="fixed inset-0 z-50 bg-zinc-950 flex flex-col" data-testid="equalizer-screen">
+      {/* Header */}
+      <div className="flex items-center justify-between p-4 border-b border-white/10">
+        <button 
+          data-testid="close-equalizer"
+          onClick={onClose}
+          className="w-10 h-10 flex items-center justify-center rounded-full hover:bg-white/5 transition-colors"
+        >
+          <CaretLeft size={24} className="text-zinc-50" />
+        </button>
+        <div className="flex items-center gap-2">
+          <Waveform size={20} className="text-emerald-400" />
+          <p className="text-zinc-50 font-outfit font-semibold">Equalizer</p>
+        </div>
+        <button
+          data-testid="eq-toggle"
+          onClick={toggleEq}
+          className={`px-3 py-1.5 rounded-full text-xs font-manrope font-medium transition-colors ${
+            isEqEnabled 
+              ? "bg-emerald-500 text-zinc-950" 
+              : "bg-zinc-800 text-zinc-400"
+          }`}
+        >
+          {isEqEnabled ? "ON" : "OFF"}
+        </button>
+      </div>
+      
+      {/* Visualizer */}
+      <div className="px-4 pt-4">
+        <div className="h-16 flex items-end justify-around gap-1 bg-zinc-900/50 rounded-xl p-2">
+          {Array.from({ length: 16 }).map((_, i) => (
+            <div
+              key={i}
+              className="flex-1 bg-gradient-to-t from-emerald-500 to-emerald-300 rounded-t transition-all duration-75"
+              style={{ 
+                height: `${Math.max(4, (analyserData[i * 2] || 0) / 255 * 100)}%`,
+                opacity: isEqEnabled ? 1 : 0.3
+              }}
+            />
+          ))}
+        </div>
+      </div>
+      
+      {/* Presets */}
+      <div className="px-4 pt-6">
+        <p className="text-zinc-400 text-xs uppercase tracking-[0.2em] font-manrope mb-3">Presets</p>
+        <div className="flex flex-wrap gap-2">
+          {Object.entries(EQ_PRESETS).map(([key, preset]) => (
+            <button
+              key={key}
+              data-testid={`preset-${key}`}
+              onClick={() => applyPreset(key)}
+              className={`px-3 py-1.5 rounded-full text-sm font-manrope transition-all ${
+                currentPreset === key
+                  ? "bg-emerald-500 text-zinc-950 font-medium"
+                  : "bg-zinc-900/60 border border-white/10 text-zinc-400 hover:text-zinc-50 hover:bg-white/5"
+              }`}
+            >
+              {preset.name}
+            </button>
+          ))}
+        </div>
+      </div>
+      
+      {/* EQ Bands */}
+      <div className="flex-1 px-4 pt-6 pb-8 overflow-hidden">
+        <p className="text-zinc-400 text-xs uppercase tracking-[0.2em] font-manrope mb-4">Manual Adjustment</p>
+        <div className="h-full flex items-stretch justify-between gap-1">
+          {EQ_BANDS.map((band, index) => (
+            <div key={band.freq} className="flex flex-col items-center flex-1">
+              {/* Gain value */}
+              <span className="text-emerald-400 text-xs font-manrope mb-2">
+                {eqGains[index] > 0 ? "+" : ""}{eqGains[index]}
+              </span>
+              
+              {/* Vertical slider */}
+              <div className="flex-1 relative flex justify-center min-h-[200px]">
+                <div className="absolute inset-y-0 w-1 bg-zinc-800 rounded-full">
+                  {/* Zero line */}
+                  <div className="absolute left-1/2 top-1/2 w-3 h-0.5 bg-zinc-600 -translate-x-1/2" />
+                </div>
+                <input
+                  type="range"
+                  min="-12"
+                  max="12"
+                  step="1"
+                  value={eqGains[index]}
+                  onChange={(e) => setEqBandGain(index, parseInt(e.target.value))}
+                  disabled={!isEqEnabled}
+                  className="eq-slider absolute inset-0 w-full cursor-pointer"
+                  style={{ writingMode: "vertical-lr", direction: "rtl" }}
+                  data-testid={`eq-band-${band.freq}`}
+                />
+                {/* Fill indicator */}
+                <div 
+                  className="absolute left-1/2 w-1 bg-emerald-500 rounded-full transition-all -translate-x-1/2"
+                  style={{
+                    top: eqGains[index] >= 0 ? `${50 - (eqGains[index] / 12 * 50)}%` : "50%",
+                    bottom: eqGains[index] < 0 ? `${50 + (eqGains[index] / 12 * 50)}%` : "50%",
+                    opacity: isEqEnabled ? 1 : 0.3
+                  }}
+                />
+              </div>
+              
+              {/* Frequency label */}
+              <span className="text-zinc-500 text-[10px] font-manrope mt-2">{band.label}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+      
+      {/* dB scale */}
+      <div className="px-4 pb-6">
+        <div className="flex justify-between text-zinc-600 text-[10px] font-manrope">
+          <span>+12 dB</span>
+          <span>0 dB</span>
+          <span>-12 dB</span>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// Lyrics Display Component (improved)
+const LyricsDisplay = ({ lyrics, currentTime, isLoading }) => {
+  const lyricsRef = useRef(null);
+  
+  // Parse lyrics into lines with timing (if available)
+  const parsedLyrics = lyrics ? lyrics.split('\n').map((line, index) => ({
+    text: line,
+    index,
+    isSection: line.startsWith('[') && line.endsWith(']'),
+  })) : [];
+  
+  return (
+    <div 
+      ref={lyricsRef}
+      className="w-full h-full overflow-y-auto scrollbar-thin px-2"
+      data-testid="lyrics-display"
+    >
+      {isLoading ? (
+        <div className="flex flex-col items-center justify-center h-full">
+          <div className="w-8 h-8 border-2 border-emerald-500/30 border-t-emerald-500 rounded-full animate-spin mb-4" />
+          <p className="text-zinc-400 font-manrope">Loading lyrics...</p>
+        </div>
+      ) : parsedLyrics.length > 0 ? (
+        <div className="space-y-3 py-4">
+          {parsedLyrics.map((line, index) => (
+            <p 
+              key={index}
+              className={`transition-all duration-300 ${
+                line.isSection 
+                  ? "text-emerald-400 text-sm font-outfit font-semibold mt-6 mb-2" 
+                  : line.text.trim() === ""
+                    ? "h-4"
+                    : "text-zinc-300 text-base font-manrope leading-relaxed"
+              }`}
+            >
+              {line.text}
+            </p>
+          ))}
+        </div>
+      ) : (
+        <div className="flex flex-col items-center justify-center h-full text-center">
+          <TextAa size={48} className="text-zinc-700 mb-4" />
+          <p className="text-zinc-400 font-manrope">No lyrics available</p>
+          <p className="text-zinc-500 text-sm font-manrope mt-2">Lyrics for this track haven't been added yet</p>
+        </div>
+      )}
+    </div>
+  );
 };
 
 // Mini Player Component
@@ -188,10 +531,12 @@ const FullScreenPlayer = ({ onClose, tracks }) => {
     seek,
     volume,
     changeVolume,
-    playTrack 
+    playTrack,
+    isEqEnabled,
   } = useAudio();
   
   const [showLyrics, setShowLyrics] = useState(false);
+  const [showEqualizer, setShowEqualizer] = useState(false);
   const [lyrics, setLyrics] = useState(null);
   const [isFavorite, setIsFavorite] = useState(false);
   const [loadingLyrics, setLoadingLyrics] = useState(false);
@@ -199,6 +544,8 @@ const FullScreenPlayer = ({ onClose, tracks }) => {
   useEffect(() => {
     if (currentTrack) {
       checkFavorite();
+      // Pre-fetch lyrics when track changes
+      fetchLyrics();
     }
   }, [currentTrack]);
   
@@ -235,16 +582,19 @@ const FullScreenPlayer = ({ onClose, tracks }) => {
       setLyrics(res.data.lyrics);
     } catch (err) {
       console.error(err);
-      setLyrics("Lyrics not available");
+      setLyrics(null);
     }
     setLoadingLyrics(false);
   };
   
   const toggleLyrics = () => {
-    if (!showLyrics && !lyrics) {
-      fetchLyrics();
-    }
     setShowLyrics(!showLyrics);
+    setShowEqualizer(false);
+  };
+  
+  const toggleEqualizerView = () => {
+    setShowEqualizer(!showEqualizer);
+    setShowLyrics(false);
   };
   
   const playNext = () => {
@@ -252,6 +602,7 @@ const FullScreenPlayer = ({ onClose, tracks }) => {
     const currentIndex = tracks.findIndex(t => t.id === currentTrack.id);
     const nextIndex = (currentIndex + 1) % tracks.length;
     playTrack(tracks[nextIndex]);
+    setLyrics(null); // Reset lyrics for new track
   };
   
   const playPrevious = () => {
@@ -259,9 +610,15 @@ const FullScreenPlayer = ({ onClose, tracks }) => {
     const currentIndex = tracks.findIndex(t => t.id === currentTrack.id);
     const prevIndex = (currentIndex - 1 + tracks.length) % tracks.length;
     playTrack(tracks[prevIndex]);
+    setLyrics(null); // Reset lyrics for new track
   };
   
   if (!currentTrack) return null;
+  
+  // Show full equalizer screen
+  if (showEqualizer) {
+    return <Equalizer onClose={() => setShowEqualizer(false)} />;
+  }
   
   const progress = duration ? (currentTime / duration) * 100 : 0;
   
@@ -279,21 +636,30 @@ const FullScreenPlayer = ({ onClose, tracks }) => {
           <CaretLeft size={24} className="text-zinc-50" />
         </button>
         <p className="text-zinc-400 text-xs uppercase tracking-[0.2em] font-manrope">Now Playing</p>
-        <div className="w-10" />
+        <button
+          data-testid="open-equalizer"
+          onClick={toggleEqualizerView}
+          className={`w-10 h-10 flex items-center justify-center rounded-full transition-colors ${
+            isEqEnabled ? "text-emerald-400" : "text-zinc-400 hover:text-zinc-50"
+          }`}
+        >
+          <Sliders size={20} />
+        </button>
       </div>
       
       {/* Content */}
-      <div className="flex-1 flex flex-col items-center justify-center px-8 overflow-hidden">
+      <div className="flex-1 flex flex-col items-center justify-center px-6 overflow-hidden">
         {showLyrics ? (
-          <div className="w-full max-h-[50vh] overflow-y-auto scrollbar-thin">
-            <h3 className="text-emerald-400 text-lg font-outfit mb-4">Lyrics</h3>
-            {loadingLyrics ? (
-              <p className="text-zinc-400">Loading lyrics...</p>
-            ) : (
-              <pre className="text-zinc-300 font-manrope whitespace-pre-wrap text-sm leading-relaxed">
-                {lyrics || "No lyrics available"}
-              </pre>
-            )}
+          <div className="w-full h-full max-h-[55vh]">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-emerald-400 text-lg font-outfit font-semibold">Lyrics</h3>
+              <p className="text-zinc-500 text-sm font-manrope">{currentTrack.title}</p>
+            </div>
+            <LyricsDisplay 
+              lyrics={lyrics} 
+              currentTime={currentTime} 
+              isLoading={loadingLyrics} 
+            />
           </div>
         ) : (
           <>
@@ -307,13 +673,14 @@ const FullScreenPlayer = ({ onClose, tracks }) => {
                 {currentTrack.title}
               </h2>
               <p className="text-zinc-400 font-manrope mt-1">{currentTrack.artist}</p>
+              <p className="text-zinc-500 text-sm font-manrope mt-1">{currentTrack.album}</p>
             </div>
           </>
         )}
       </div>
       
       {/* Controls */}
-      <div className="px-8 pb-12">
+      <div className="px-6 pb-10">
         {/* Progress bar */}
         <div className="mb-4">
           <input
