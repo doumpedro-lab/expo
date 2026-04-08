@@ -422,3 +422,41 @@ input:focus-visible {
 .logo-glow {
   animation: logoGlow 3s ease-in-out infinite;
 }
+
+/* Desktop Responsive */
+@media (min-width: 1024px) {
+  .desktop-sidebar {
+    position: fixed;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 240px;
+    background: linear-gradient(180deg, #0A0A0F 0%, #12121A 100%);
+    border-right: 1px solid rgba(0, 255, 170, 0.15);
+    z-index: 100;
+    display: flex;
+    flex-direction: column;
+    padding: 24px 0;
+  }
+
+  .desktop-main {
+    margin-left: 240px;
+  }
+
+  .desktop-player-bar {
+    left: 240px !important;
+  }
+}
+
+@media (max-width: 1023px) {
+  .desktop-sidebar {
+    display: none;
+  }
+}
+
+/* Desktop EQ slider fix */
+@media (min-width: 1024px) {
+  .eq-slider {
+    width: 40px;
+  }
+}

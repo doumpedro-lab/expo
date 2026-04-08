@@ -36,6 +36,9 @@ import {
   Infinity,
   Gift,
   CurrencyEur,
+  FolderOpen,
+  MusicNoteSimple,
+  Spinner,
 } from "@phosphor-icons/react";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
@@ -91,11 +94,147 @@ const EQ_PRESETS = {
 
 // AI DSP Modes
 const AI_DSP_MODES = [
-  { id: "adaptive", name: "Adaptive", description: "Ajuste le son selon le genre musical", icon: Brain },
-  { id: "night", name: "Night Mode", description: "Réduit les basses pour écoute nocturne", icon: Timer },
-  { id: "clarity", name: "Clarity+", description: "Améliore la clarté des voix", icon: Microphone },
-  { id: "immersive", name: "Immersive", description: "Son surround virtuel 3D", icon: Waveform },
+  { id: "adaptive", name: "Adaptive", description: "Ajuste automatiquement selon le genre musical", icon: Brain },
+  { id: "night", name: "Night Mode", description: "Réduit les basses fréquences, son doux pour la nuit", icon: Timer },
+  { id: "clarity", name: "Clarity+", description: "Booste les voix et la présence vocale", icon: Microphone },
+  { id: "immersive", name: "Immersive", description: "Son large et profond, sub-bass amplifié", icon: Waveform },
+  { id: "off", name: "OFF", description: "Aucun traitement IA", icon: X },
 ];
+
+// Genre-specific DSP profiles for Adaptive mode
+// Each profile: { bass, treble, eqBoosts: [20 band values] }
+// EQ bands: 20Hz, 32Hz, 50Hz, 80Hz, 125Hz, 200Hz, 315Hz, 500Hz, 800Hz, 1.25kHz, 2kHz, 3.15kHz, 5kHz, 8kHz, 10kHz, 12.5kHz, 14kHz, 16kHz, 18kHz, 20kHz
+const GENRE_DSP_PROFILES = {
+  "Electronic": {
+    bass: 8, treble: 5,
+    eq: [10, 9, 8, 7, 5, 2, 0, -1, 0, 1, 3, 5, 6, 7, 6, 5, 4, 3, 2, 1],
+    label: "ELECTRONIC BOOST"
+  },
+  "Synthwave": {
+    bass: 9, treble: 6,
+    eq: [11, 10, 9, 8, 6, 3, 1, 0, -1, 0, 2, 4, 6, 7, 8, 7, 6, 5, 4, 3],
+    label: "SYNTHWAVE DRIVE"
+  },
+  "Hip-Hop": {
+    bass: 10, treble: 3,
+    eq: [12, 11, 10, 9, 7, 4, 1, -1, -2, -1, 1, 3, 4, 5, 4, 3, 2, 1, 0, 0],
+    label: "HIP-HOP BASS"
+  },
+  "Jazz": {
+    bass: 3, treble: 3,
+    eq: [2, 2, 3, 3, 2, 1, 0, 1, 2, 3, 3, 2, 2, 3, 3, 2, 1, 1, 0, 0],
+    label: "JAZZ WARMTH"
+  },
+  "Pop": {
+    bass: 4, treble: 4,
+    eq: [3, 3, 4, 4, 3, 1, 0, 1, 2, 3, 5, 6, 5, 4, 4, 3, 2, 2, 1, 1],
+    label: "POP CLARITY"
+  },
+  "Indie": {
+    bass: 3, treble: 5,
+    eq: [2, 2, 3, 3, 2, 1, 0, 1, 2, 3, 4, 5, 6, 5, 4, 4, 3, 3, 2, 1],
+    label: "INDIE PRESENCE"
+  },
+  "Lo-Fi": {
+    bass: 6, treble: -2,
+    eq: [5, 5, 6, 6, 5, 4, 3, 2, 1, 0, -1, -1, -2, -3, -3, -2, -2, -1, -1, 0],
+    label: "LO-FI WARM"
+  },
+  "Funk": {
+    bass: 7, treble: 4,
+    eq: [6, 6, 7, 7, 6, 4, 2, 1, 2, 3, 4, 5, 4, 5, 5, 4, 3, 2, 1, 1],
+    label: "FUNK GROOVE"
+  },
+  "Ambient": {
+    bass: 5, treble: 2,
+    eq: [5, 5, 5, 4, 4, 3, 2, 1, 0, 0, 1, 2, 2, 3, 3, 2, 2, 1, 1, 0],
+    label: "AMBIENT SPACE"
+  },
+  "Rock": {
+    bass: 5, treble: 5,
+    eq: [4, 4, 5, 5, 4, 3, 2, 3, 4, 5, 6, 5, 4, 5, 5, 4, 3, 3, 2, 1],
+    label: "ROCK PUNCH"
+  },
+  "Classical": {
+    bass: 1, treble: 2,
+    eq: [1, 1, 1, 1, 1, 0, 0, 1, 1, 2, 2, 2, 2, 3, 2, 2, 1, 1, 1, 0],
+    label: "CLASSICAL FIDELITY"
+  },
+};
+
+// Fixed DSP profiles for non-adaptive modes
+const DSP_FIXED_PROFILES = {
+  night: { bass: -6, treble: -3, eq: [-4, -3, -3, -2, -1, 0, 0, 0, 0, 0, -1, -1, -2, -2, -3, -3, -3, -2, -2, -1], label: "NIGHT MODE" },
+  clarity: { bass: -2, treble: 6, eq: [-2, -2, -1, -1, 0, -2, -3, -1, 1, 3, 5, 7, 6, 5, 4, 3, 2, 2, 1, 1], label: "CLARITY+" },
+  immersive: { bass: 8, treble: 5, eq: [8, 8, 7, 6, 5, 3, 1, 0, -1, 0, 2, 3, 4, 5, 6, 5, 4, 4, 3, 2], label: "IMMERSIVE 3D" },
+  off: null,
+};
+
+// Lightweight browser-native ID3v2 tag parser (no Node.js dependencies)
+const parseAudioTags = (arrayBuffer) => {
+  const view = new Uint8Array(arrayBuffer);
+  const result = { title: null, artist: null, album: null, genre: null, picture: null };
+  
+  // Check ID3v2 header: "ID3"
+  if (view[0] !== 0x49 || view[1] !== 0x44 || view[2] !== 0x33) return result;
+  
+  const version = view[3]; // 3 = ID3v2.3, 4 = ID3v2.4
+  const tagSize = (view[6] << 21) | (view[7] << 14) | (view[8] << 7) | view[9];
+  let offset = 10;
+  const end = Math.min(10 + tagSize, view.length);
+  
+  const readText = (data, start, len) => {
+    const encoding = data[start];
+    const textBytes = data.slice(start + 1, start + len);
+    if (encoding === 0 || encoding === 3) {
+      return new TextDecoder("utf-8").decode(textBytes).replace(/\0/g, "");
+    } else if (encoding === 1 || encoding === 2) {
+      const u16 = new TextDecoder("utf-16").decode(textBytes).replace(/\0/g, "");
+      return u16;
+    }
+    return new TextDecoder("utf-8").decode(textBytes).replace(/\0/g, "");
+  };
+  
+  while (offset < end - 10) {
+    const frameId = String.fromCharCode(view[offset], view[offset+1], view[offset+2], view[offset+3]);
+    if (frameId === "\0\0\0\0") break;
+    
+    let frameSize;
+    if (version === 4) {
+      frameSize = (view[offset+4] << 21) | (view[offset+5] << 14) | (view[offset+6] << 7) | view[offset+7];
+    } else {
+      frameSize = (view[offset+4] << 24) | (view[offset+5] << 16) | (view[offset+6] << 8) | view[offset+7];
+    }
+    
+    const dataStart = offset + 10;
+    if (frameSize <= 0 || dataStart + frameSize > end) break;
+    
+    try {
+      if (frameId === "TIT2") result.title = readText(view, dataStart, frameSize);
+      else if (frameId === "TPE1") result.artist = readText(view, dataStart, frameSize);
+      else if (frameId === "TALB") result.album = readText(view, dataStart, frameSize);
+      else if (frameId === "TCON") result.genre = readText(view, dataStart, frameSize);
+      else if (frameId === "APIC" && !result.picture) {
+        // Extract embedded picture
+        let p = dataStart + 1; // skip encoding byte
+        while (p < dataStart + frameSize && view[p] !== 0) p++; // skip mime type
+        const mime = new TextDecoder().decode(view.slice(dataStart + 1, p));
+        p += 2; // skip null + picture type
+        while (p < dataStart + frameSize && view[p] !== 0) p++; // skip description
+        p += 1; // skip null
+        if (p < dataStart + frameSize) {
+          const imgData = view.slice(p, dataStart + frameSize);
+          const blob = new Blob([imgData], { type: mime || "image/jpeg" });
+          result.picture = URL.createObjectURL(blob);
+        }
+      }
+    } catch { /* skip malformed frame */ }
+    
+    offset = dataStart + frameSize;
+  }
+  return result;
+};
+
 
 // Sleep Timer options
 const SLEEP_TIMER_OPTIONS = [
@@ -166,6 +305,7 @@ const AudioProvider = ({ children }) => {
   const trebleFilterRef = useRef(null);
   const analyserRef = useRef(null);
   const webAudioReady = useRef(false);
+  const [webAudioInitialized, setWebAudioInitialized] = useState(false);
   
   const [currentTrack, setCurrentTrack] = useState(null);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -186,6 +326,7 @@ const AudioProvider = ({ children }) => {
   const [sleepTimer, setSleepTimer] = useState(null);
   const [sleepTimerRemaining, setSleepTimerRemaining] = useState(null);
   const [queue, setQueue] = useState([]);
+  const [activeDspLabel, setActiveDspLabel] = useState(null);
 
   // Set audio element properties once
   useEffect(() => {
@@ -250,6 +391,7 @@ const AudioProvider = ({ children }) => {
       analyserRef.current.connect(audioContextRef.current.destination);
       
       webAudioReady.current = true;
+      setWebAudioInitialized(true);
     } catch (err) {
       console.error("Web Audio init failed:", err);
     }
@@ -267,7 +409,7 @@ const AudioProvider = ({ children }) => {
         const nextTrack = queueRef.current[0];
         setQueue(prev => prev.slice(1));
         // Use the audio element directly for gapless transition
-        audio.src = `${API}/audio/stream/${nextTrack.id}`;
+        audio.src = nextTrack.localUrl || `${API}/audio/stream/${nextTrack.id}`;
         audio.play().then(() => {
           setIsPlaying(true);
           setCurrentTrack(nextTrack);
@@ -322,6 +464,47 @@ const AudioProvider = ({ children }) => {
     }
   }, [bassLevel, trebleLevel]);
 
+  // AI Adaptive DSP - Apply audio processing based on mode + genre
+  useEffect(() => {
+    if (!webAudioInitialized) return;
+    
+    let profile = null;
+    
+    if (aiDspMode === "adaptive" && currentTrack?.genre) {
+      profile = GENRE_DSP_PROFILES[currentTrack.genre] || GENRE_DSP_PROFILES["Pop"];
+    } else if (aiDspMode !== "adaptive" && aiDspMode !== "off") {
+      profile = DSP_FIXED_PROFILES[aiDspMode];
+    }
+    
+    if (!profile) {
+      setActiveDspLabel(null);
+      if (bassFilterRef.current) bassFilterRef.current.gain.value = bassLevel;
+      if (trebleFilterRef.current) trebleFilterRef.current.gain.value = trebleLevel;
+      return;
+    }
+    
+    setActiveDspLabel(profile.label);
+    
+    if (bassFilterRef.current) {
+      bassFilterRef.current.gain.value = bassLevel + profile.bass;
+    }
+    if (trebleFilterRef.current) {
+      trebleFilterRef.current.gain.value = trebleLevel + profile.treble;
+    }
+    
+    if (eqFiltersRef.current.length > 0 && isEqEnabled) {
+      eqFiltersRef.current.forEach((filter, index) => {
+        const userGain = eqGains[index] || 0;
+        const dspBoost = profile.eq[index] || 0;
+        filter.gain.value = userGain + dspBoost;
+      });
+    } else if (eqFiltersRef.current.length > 0) {
+      eqFiltersRef.current.forEach((filter, index) => {
+        filter.gain.value = profile.eq[index] || 0;
+      });
+    }
+  }, [aiDspMode, currentTrack, isEqEnabled, eqGains, bassLevel, trebleLevel, webAudioInitialized]);
+
   // Sleep Timer
   useEffect(() => {
     if (sleepTimer === null) {
@@ -369,8 +552,8 @@ const AudioProvider = ({ children }) => {
     // Stop current playback
     audio.pause();
     
-    // Set new source - use proxy to avoid CORS issues with Web Audio API
-    audio.src = `${API}/audio/stream/${track.id}`;
+    // Set new source - use local URL if available, otherwise proxy
+    audio.src = track.localUrl || `${API}/audio/stream/${track.id}`;
     audio.volume = webAudioReady.current ? 1 : volume;
     setCurrentTrack(track);
     setCurrentTime(0);
@@ -485,6 +668,7 @@ const AudioProvider = ({ children }) => {
     sleepTimer,
     sleepTimerRemaining,
     queue,
+    activeDspLabel,
     playTrack,
     togglePlayPause,
     seek,
@@ -547,7 +731,8 @@ const PurchaseScreen = ({ onClose }) => {
   ];
   
   return (
-    <div className="fixed inset-0 z-[200] flex flex-col" style={{ backgroundColor: '#0A0A0F' }} data-testid="purchase-screen">
+    <div className="fixed inset-0 z-[200] flex items-center justify-center" style={{ backgroundColor: '#0A0A0F' }} data-testid="purchase-screen">
+      <div className="w-full h-full lg:max-w-[540px] lg:h-auto lg:max-h-[90vh] lg:rounded-3xl lg:border lg:border-[#00FFAA]/20 flex flex-col" style={{ backgroundColor: '#0A0A0F' }}>
       {/* Close button */}
       <div className="flex justify-end p-4">
         <button 
@@ -603,7 +788,7 @@ const PurchaseScreen = ({ onClose }) => {
         {/* Features */}
         <div className="mb-8">
           <h3 className="text-white font-orbitron font-semibold mb-4 text-center">FONCTIONNALITÉS INCLUSES</h3>
-          <div className="grid grid-cols-1 gap-3">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
             {features.map((feature, index) => (
               <div 
                 key={index}
@@ -656,6 +841,7 @@ const PurchaseScreen = ({ onClose }) => {
           En achetant, vous acceptez les conditions d'utilisation
         </p>
       </div>
+      </div>
     </div>
   );
 };
@@ -665,9 +851,9 @@ const SleepTimerModal = ({ onClose }) => {
   const { sleepTimer, setSleepTimer, sleepTimerRemaining } = useAudio();
   
   return (
-    <div className="fixed inset-0 z-[150] flex items-end justify-center" style={{ backgroundColor: 'rgba(0, 0, 0, 0.8)' }}>
+    <div className="fixed inset-0 z-[150] flex items-end lg:items-center justify-center" style={{ backgroundColor: 'rgba(0, 0, 0, 0.8)' }}>
       <div 
-        className="w-full max-w-md rounded-t-3xl p-6"
+        className="w-full max-w-md rounded-t-3xl lg:rounded-3xl p-6"
         style={{ backgroundColor: '#12121A', border: '1px solid rgba(0, 255, 170, 0.2)' }}
         data-testid="sleep-timer-modal"
       >
@@ -719,7 +905,8 @@ const QueueModal = ({ onClose, tracks }) => {
   const { queue, removeFromQueue, clearQueue, addToQueue, currentTrack } = useAudio();
   
   return (
-    <div className="fixed inset-0 z-[150] flex flex-col" style={{ backgroundColor: '#0A0A0F' }} data-testid="queue-modal">
+    <div className="fixed inset-0 z-[150] flex items-center justify-center" style={{ backgroundColor: 'rgba(0,0,0,0.85)' }} data-testid="queue-modal">
+      <div className="w-full h-full lg:max-w-[600px] lg:h-auto lg:max-h-[85vh] lg:rounded-3xl lg:border lg:border-[#00FFAA]/20 flex flex-col" style={{ backgroundColor: '#0A0A0F' }}>
       <div className="flex items-center justify-between p-4 border-b" style={{ borderColor: 'rgba(0, 255, 170, 0.2)' }}>
         <div className="flex items-center gap-3">
           <Queue size={24} className="text-[#00FFAA]" />
@@ -735,7 +922,13 @@ const QueueModal = ({ onClose, tracks }) => {
           <div className="mb-4">
             <p className="text-[#8A8A9A] text-xs font-rajdhani uppercase tracking-wider mb-2">EN LECTURE</p>
             <div className="flex items-center gap-3 p-3 rounded-xl" style={{ backgroundColor: 'rgba(0, 255, 170, 0.1)', border: '1px solid rgba(0, 255, 170, 0.3)' }}>
-              <img src={currentTrack.cover_url} alt="" className="w-12 h-12 rounded-lg object-cover" />
+              {currentTrack.cover_url ? (
+                <img src={currentTrack.cover_url} alt="" className="w-12 h-12 rounded-lg object-cover" />
+              ) : (
+                <div className="w-12 h-12 rounded-lg flex items-center justify-center" style={{ background: 'linear-gradient(135deg, #1A1A25, #12121A)', border: '1px solid rgba(0, 255, 170, 0.2)' }}>
+                  <MusicNoteSimple size={20} className="text-[#00FFAA]" />
+                </div>
+              )}
               <div className="flex-1">
                 <p className="text-white font-rajdhani font-semibold">{currentTrack.title}</p>
                 <p className="text-[#8A8A9A] text-sm font-rajdhani">{currentTrack.artist}</p>
@@ -797,6 +990,7 @@ const QueueModal = ({ onClose, tracks }) => {
           </div>
         </div>
       </div>
+      </div>
     </div>
   );
 };
@@ -813,6 +1007,8 @@ const Equalizer = ({ onClose }) => {
     trebleLevel,
     gaplessEnabled,
     replayGainEnabled,
+    activeDspLabel,
+    currentTrack,
     setEqBandGain, 
     applyPreset, 
     toggleEq,
@@ -826,7 +1022,8 @@ const Equalizer = ({ onClose }) => {
   const [activeTab, setActiveTab] = useState("eq"); // eq, bass_treble, ai_dsp, settings
   
   return (
-    <div className="fixed inset-0 z-50 flex flex-col" style={{ backgroundColor: '#0A0A0F' }} data-testid="equalizer-screen">
+    <div className="fixed inset-0 z-50 flex items-center justify-center" style={{ backgroundColor: '#0A0A0F' }} data-testid="equalizer-screen">
+      <div className="w-full h-full lg:max-w-[700px] lg:h-auto lg:max-h-[90vh] lg:rounded-3xl lg:border lg:border-[#00FFAA]/20 flex flex-col" style={{ backgroundColor: '#0A0A0F' }}>
       {/* Header */}
       <div className="flex items-center justify-between p-4 border-b" style={{ borderColor: 'rgba(0, 255, 170, 0.2)' }}>
         <button onClick={onClose} className="w-10 h-10 flex items-center justify-center rounded-full hover:bg-white/5">
@@ -1038,6 +1235,34 @@ const Equalizer = ({ onClose }) => {
             <p className="text-[#8A8A9A] text-xs uppercase tracking-wider font-rajdhani mb-4">
               ADAPTIVE DSP - Ajustement en temps réel par IA
             </p>
+            
+            {/* Active DSP Status */}
+            {activeDspLabel && aiDspMode !== "off" && (
+              <div 
+                data-testid="dsp-status-card"
+                className="mb-4 p-4 rounded-xl"
+                style={{ 
+                  background: 'linear-gradient(135deg, rgba(255, 0, 255, 0.15), rgba(0, 255, 170, 0.1))',
+                  border: '1px solid rgba(255, 0, 255, 0.4)',
+                  boxShadow: '0 0 20px rgba(255, 0, 255, 0.2)'
+                }}
+              >
+                <div className="flex items-center gap-2 mb-2">
+                  <Brain size={18} className="text-[#FF00FF]" style={{ animation: 'pulse 2s ease-in-out infinite' }} />
+                  <span className="text-[#FF00FF] font-orbitron font-bold text-sm">{activeDspLabel}</span>
+                  <span className="ml-auto px-2 py-0.5 rounded-full text-[10px] font-bold" style={{ background: 'rgba(255, 0, 255, 0.3)', color: '#FF00FF' }}>EN TEMPS RÉEL</span>
+                </div>
+                <p className="text-[#8A8A9A] text-xs font-rajdhani">
+                  {aiDspMode === "adaptive" && currentTrack?.genre
+                    ? `Profil optimisé pour le genre ${currentTrack.genre}. Bass ${GENRE_DSP_PROFILES[currentTrack.genre]?.bass > 0 ? '+' : ''}${GENRE_DSP_PROFILES[currentTrack.genre]?.bass || 0}dB, Treble ${GENRE_DSP_PROFILES[currentTrack.genre]?.treble > 0 ? '+' : ''}${GENRE_DSP_PROFILES[currentTrack.genre]?.treble || 0}dB, courbe EQ 20 bandes appliquée.`
+                    : aiDspMode === "night" ? "Bass -6dB, Treble -3dB. Son adouci pour protéger vos oreilles."
+                    : aiDspMode === "clarity" ? "Voix +7dB, Mids nettoyés -3dB. Paroles plus claires."
+                    : aiDspMode === "immersive" ? "Sub-bass +8dB, Treble +5dB. Son large et profond."
+                    : "IA active sur le traitement audio."}
+                </p>
+              </div>
+            )}
+            
             <div className="space-y-3">
               {AI_DSP_MODES.map((mode) => (
                 <button
@@ -1046,21 +1271,24 @@ const Equalizer = ({ onClose }) => {
                   data-testid={`ai-dsp-${mode.id}`}
                   className="w-full p-4 rounded-xl text-left transition-all"
                   style={{ 
-                    backgroundColor: '#12121A',
-                    border: `1px solid ${aiDspMode === mode.id ? '#FF00FF' : 'rgba(255, 0, 255, 0.2)'}`,
-                    boxShadow: aiDspMode === mode.id ? '0 0 20px rgba(255, 0, 255, 0.3)' : 'none'
+                    backgroundColor: aiDspMode === mode.id ? '#1A1A25' : '#12121A',
+                    border: `1px solid ${aiDspMode === mode.id ? (mode.id === 'off' ? '#8A8A9A' : '#FF00FF') : 'rgba(255, 0, 255, 0.2)'}`,
+                    boxShadow: aiDspMode === mode.id && mode.id !== 'off' ? '0 0 20px rgba(255, 0, 255, 0.3)' : 'none'
                   }}
                 >
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-lg flex items-center justify-center" style={{ backgroundColor: 'rgba(255, 0, 255, 0.2)' }}>
-                      <mode.icon size={20} className="text-[#FF00FF]" />
+                    <div className="w-10 h-10 rounded-lg flex items-center justify-center" style={{ backgroundColor: mode.id === 'off' ? 'rgba(138, 138, 154, 0.2)' : 'rgba(255, 0, 255, 0.2)' }}>
+                      <mode.icon size={20} className={mode.id === 'off' ? "text-[#8A8A9A]" : "text-[#FF00FF]"} />
                     </div>
                     <div className="flex-1">
                       <span className="text-white font-rajdhani font-semibold">{mode.name}</span>
                       <p className="text-[#8A8A9A] text-sm font-rajdhani">{mode.description}</p>
                     </div>
-                    {aiDspMode === mode.id && (
-                      <span className="px-2 py-1 rounded text-xs bg-[#FF00FF] text-white font-rajdhani">ACTIVE</span>
+                    {aiDspMode === mode.id && mode.id !== "off" && (
+                      <span className="px-2 py-1 rounded text-xs bg-[#FF00FF] text-white font-rajdhani font-bold" style={{ animation: 'pulse 2s ease-in-out infinite' }}>ACTIVE</span>
+                    )}
+                    {aiDspMode === mode.id && mode.id === "off" && (
+                      <span className="px-2 py-1 rounded text-xs bg-[#8A8A9A]/30 text-[#8A8A9A] font-rajdhani">OFF</span>
                     )}
                   </div>
                 </button>
@@ -1071,10 +1299,10 @@ const Equalizer = ({ onClose }) => {
             <div className="mt-6 p-4 rounded-xl" style={{ backgroundColor: 'rgba(255, 0, 255, 0.1)', border: '1px solid rgba(255, 0, 255, 0.2)' }}>
               <div className="flex items-center gap-2 mb-2">
                 <Brain size={20} className="text-[#FF00FF]" />
-                <span className="text-white font-rajdhani font-semibold">Rôle de l'IA</span>
+                <span className="text-white font-rajdhani font-semibold">Rôle de l'IA dans NIDALUM</span>
               </div>
-              <p className="text-[#8A8A9A] text-sm font-rajdhani">
-                L'IA ne génère pas de musique. Elle optimise votre expérience audio en temps réel.
+              <p className="text-[#8A8A9A] text-sm font-rajdhani leading-relaxed">
+                L'IA <strong className="text-[#FF00FF]">ne génère pas</strong> de musique. Elle optimise votre expérience audio en temps réel : ajustement adaptatif selon le genre, réduction de fatigue auditive (Night Mode), clarification vocale (Clarity+) et spatialisation (Immersive).
               </p>
             </div>
           </div>
@@ -1161,6 +1389,7 @@ const Equalizer = ({ onClose }) => {
           RESET TO FLAT
         </button>
       </div>
+      </div>
     </div>
   );
 };
@@ -1210,29 +1439,51 @@ const LyricsDisplay = ({ lyrics, isLoading }) => {
 
 // Mini Player Component
 const MiniPlayer = ({ onExpand }) => {
-  const { currentTrack, isPlaying, togglePlayPause, currentTime, duration } = useAudio();
+  const { currentTrack, isPlaying, togglePlayPause, currentTime, duration, activeDspLabel } = useAudio();
   
   if (!currentTrack) return null;
   
   const progress = duration ? (currentTime / duration) * 100 : 0;
   
   return (
-    <div data-testid="mini-player" className="fixed bottom-[88px] left-0 w-full z-40 px-3">
+    <div data-testid="mini-player" className="fixed bottom-[88px] lg:bottom-4 left-0 lg:left-[240px] w-full lg:w-[calc(100%-240px)] z-40 px-3 lg:px-6">
       <div 
-        className="rounded-2xl p-3 cursor-pointer glass-neon"
+        className="rounded-2xl p-3 lg:p-4 cursor-pointer glass-neon lg:max-w-[900px]"
         onClick={onExpand}
         style={{ backgroundColor: 'rgba(10, 10, 15, 0.9)', border: '1px solid rgba(0, 255, 170, 0.3)' }}
       >
         <div className="flex items-center gap-3">
-          <img 
-            src={currentTrack.cover_url} 
-            alt={currentTrack.title}
-            className="w-12 h-12 rounded-xl object-cover"
-            style={{ boxShadow: '0 0 15px rgba(0, 255, 170, 0.3)' }}
-          />
+          {currentTrack.cover_url ? (
+            <img 
+              src={currentTrack.cover_url} 
+              alt={currentTrack.title}
+              className="w-12 h-12 rounded-xl object-cover"
+              style={{ boxShadow: '0 0 15px rgba(0, 255, 170, 0.3)' }}
+            />
+          ) : (
+            <div className="w-12 h-12 rounded-xl flex items-center justify-center" style={{ background: 'linear-gradient(135deg, #1A1A25, #12121A)', border: '1px solid rgba(0, 255, 170, 0.2)', boxShadow: '0 0 15px rgba(0, 255, 170, 0.3)' }}>
+              <MusicNoteSimple size={22} className="text-[#00FFAA]" />
+            </div>
+          )}
           <div className="flex-1 min-w-0">
             <p className="text-white font-semibold text-sm truncate font-rajdhani">{currentTrack.title}</p>
-            <p className="text-[#8A8A9A] text-xs truncate font-rajdhani">{currentTrack.artist}</p>
+            <div className="flex items-center gap-2">
+              <p className="text-[#8A8A9A] text-xs truncate font-rajdhani">{currentTrack.artist}</p>
+              {activeDspLabel && isPlaying && (
+                <span 
+                  data-testid="mini-dsp-badge"
+                  className="flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-rajdhani font-bold shrink-0"
+                  style={{ 
+                    background: 'linear-gradient(135deg, rgba(255, 0, 255, 0.3), rgba(0, 255, 170, 0.2))',
+                    border: '1px solid rgba(255, 0, 255, 0.4)',
+                    color: '#FF00FF',
+                    animation: 'pulse 2s ease-in-out infinite'
+                  }}
+                >
+                  <Brain size={10} /> IA
+                </span>
+              )}
+            </div>
           </div>
           <button
             data-testid="mini-player-play-pause"
@@ -1275,6 +1526,9 @@ const FullScreenPlayer = ({ onClose, tracks }) => {
     isEqEnabled,
     sleepTimerRemaining,
     queue,
+    activeDspLabel,
+    aiDspMode,
+    analyserData,
   } = useAudio();
   
   const [showLyrics, setShowLyrics] = useState(false);
@@ -1355,9 +1609,9 @@ const FullScreenPlayer = ({ onClose, tracks }) => {
   const VolumeIcon = volume === 0 ? SpeakerNone : volume < 0.5 ? SpeakerLow : SpeakerHigh;
   
   return (
-    <div className="fixed inset-0 z-50 flex flex-col" style={{ backgroundColor: '#0A0A0F' }} data-testid="full-screen-player">
-      {/* Header */}
-      <div className="flex items-center justify-between p-4">
+    <div className="fixed inset-0 z-50 flex flex-col lg:flex-row" style={{ backgroundColor: '#0A0A0F' }} data-testid="full-screen-player">
+      {/* Mobile Header */}
+      <div className="flex items-center justify-between p-4 lg:hidden">
         <button onClick={onClose} className="w-10 h-10 flex items-center justify-center rounded-full hover:bg-white/5">
           <CaretLeft size={24} className="text-[#00FFAA]" />
         </button>
@@ -1369,13 +1623,151 @@ const FullScreenPlayer = ({ onClose, tracks }) => {
           )}
           <p className="text-[#8A8A9A] text-xs uppercase tracking-[0.2em] font-orbitron">NOW PLAYING</p>
         </div>
-        <button onClick={() => setShowEqualizer(true)} className={`w-10 h-10 flex items-center justify-center rounded-full`} style={{ color: isEqEnabled ? '#00FFAA' : '#8A8A9A' }}>
+        <button onClick={() => setShowEqualizer(true)} className="w-10 h-10 flex items-center justify-center rounded-full" style={{ color: isEqEnabled ? '#00FFAA' : '#8A8A9A' }}>
           <Sliders size={20} />
         </button>
       </div>
       
-      {/* Content */}
-      <div className="flex-1 flex flex-col items-center justify-center px-6 overflow-hidden">
+      {/* Desktop: Left panel - Cover art */}
+      <div className="hidden lg:flex lg:w-1/2 lg:items-center lg:justify-center lg:p-12 lg:relative">
+        <button onClick={onClose} className="absolute top-6 left-6 w-10 h-10 flex items-center justify-center rounded-full hover:bg-white/5">
+          <CaretLeft size={24} className="text-[#00FFAA]" />
+        </button>
+        <div className="text-center">
+          <div className="relative inline-block">
+            {currentTrack.cover_url ? (
+              <img 
+                src={currentTrack.cover_url}
+                alt={currentTrack.title}
+                className="w-full max-w-[400px] aspect-square rounded-3xl object-cover mx-auto"
+                style={{ boxShadow: activeDspLabel ? '0 0 60px rgba(255, 0, 255, 0.4), 0 0 120px rgba(0, 255, 170, 0.2)' : '0 0 60px rgba(0, 255, 170, 0.3), 0 0 120px rgba(255, 0, 255, 0.15)' }}
+              />
+            ) : (
+              <div 
+                className="w-full max-w-[400px] aspect-square rounded-3xl flex items-center justify-center mx-auto"
+                style={{ background: 'linear-gradient(135deg, #12121A, #1A1A25)', border: '1px solid rgba(0, 255, 170, 0.2)', boxShadow: activeDspLabel ? '0 0 60px rgba(255, 0, 255, 0.4)' : '0 0 60px rgba(0, 255, 170, 0.3)' }}
+              >
+                <MusicNoteSimple size={100} className="text-[#00FFAA]/30" />
+              </div>
+            )}
+            {/* Desktop IA Active badge */}
+            {activeDspLabel && isPlaying && (
+              <div 
+                data-testid="desktop-dsp-badge"
+                className="absolute -bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-2 px-5 py-2 rounded-full"
+                style={{
+                  background: 'linear-gradient(135deg, rgba(255, 0, 255, 0.85), rgba(0, 255, 170, 0.65))',
+                  boxShadow: '0 0 25px rgba(255, 0, 255, 0.5), 0 0 50px rgba(0, 255, 170, 0.3)',
+                  animation: 'pulse 2s ease-in-out infinite'
+                }}
+              >
+                <Brain size={16} className="text-white" />
+                <span className="text-white text-xs font-orbitron font-bold tracking-wider">{activeDspLabel}</span>
+              </div>
+            )}
+          </div>
+          
+          {/* Desktop waveform */}
+          {isPlaying && (
+            <div className="flex items-end justify-center gap-[3px] mt-6 h-10" data-testid="desktop-waveform">
+              {Array.from({ length: 32 }).map((_, i) => {
+                const val = analyserData[i % analyserData.length] || 0;
+                const height = Math.max(3, (val / 255) * 40);
+                const color = activeDspLabel ?
+                  `hsl(${280 + (i * 3)}, 100%, ${50 + (val / 255) * 30}%)` :
+                  `rgba(0, 255, 170, ${0.3 + (val / 255) * 0.7})`;
+                return (
+                  <div
+                    key={i}
+                    className="rounded-full transition-all duration-75"
+                    style={{ width: 3, height: `${height}px`, backgroundColor: color, boxShadow: activeDspLabel ? `0 0 4px ${color}` : 'none' }}
+                  />
+                );
+              })}
+            </div>
+          )}
+          
+          <div className="mt-8">
+            <h2 className="text-white text-3xl font-orbitron font-bold tracking-tight truncate">{currentTrack.title}</h2>
+            <p className="text-[#8A8A9A] font-rajdhani text-lg mt-2">{currentTrack.artist}</p>
+            <p className="text-[#FF00FF] text-sm font-rajdhani mt-1">{currentTrack.album}</p>
+          </div>
+        </div>
+      </div>
+      
+      {/* Desktop: Right panel - Controls + lyrics */}
+      <div className="hidden lg:flex lg:w-1/2 lg:flex-col lg:justify-center lg:px-12 lg:py-8" style={{ borderLeft: '1px solid rgba(0, 255, 170, 0.1)' }}>
+        {/* Desktop header bar */}
+        <div className="flex items-center justify-between mb-8">
+          <div className="flex items-center gap-2">
+            {sleepTimerRemaining && (
+              <span className="text-[#FF00FF] text-xs font-rajdhani flex items-center gap-1">
+                <Timer size={14} /> {formatTime(sleepTimerRemaining)}
+              </span>
+            )}
+            <p className="text-[#8A8A9A] text-xs uppercase tracking-[0.2em] font-orbitron">NOW PLAYING</p>
+          </div>
+          <button onClick={() => setShowEqualizer(true)} className="w-10 h-10 flex items-center justify-center rounded-full" style={{ color: isEqEnabled ? '#00FFAA' : '#8A8A9A' }}>
+            <Sliders size={20} />
+          </button>
+        </div>
+        
+        {/* Desktop lyrics or empty space */}
+        {showLyrics && lyrics ? (
+          <div className="flex-1 mb-6 max-h-[40vh] overflow-y-auto">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-orbitron font-semibold" style={{ color: '#FF00FF' }}>LYRICS</h3>
+            </div>
+            <LyricsDisplay lyrics={lyrics} isLoading={loadingLyrics} />
+          </div>
+        ) : (
+          <div className="flex-1" />
+        )}
+        
+        {/* Desktop extra controls */}
+        <div className="flex items-center justify-center gap-6 mb-4">
+          <button onClick={() => setShowSleepTimer(true)} className="text-[#8A8A9A] hover:text-[#FF00FF] transition-colors"><Timer size={20} /></button>
+          <button onClick={() => setShowQueue(true)} className="relative text-[#8A8A9A] hover:text-[#00FFAA] transition-colors">
+            <Queue size={20} />
+            {queue.length > 0 && <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-[#00FFAA] text-[#0A0A0F] text-[10px] font-bold flex items-center justify-center">{queue.length}</span>}
+          </button>
+        </div>
+        
+        {/* Desktop progress */}
+        <div className="mb-6">
+          <input type="range" min="0" max={duration || 0} value={currentTime} onChange={(e) => seek(parseFloat(e.target.value))} className="w-full h-1 rounded-full appearance-none cursor-pointer" style={{ background: `linear-gradient(to right, #00FFAA ${progress}%, rgba(0, 255, 170, 0.2) ${progress}%)` }} />
+          <div className="flex justify-between mt-2 text-xs text-[#8A8A9A] font-rajdhani">
+            <span>{formatTime(currentTime)}</span>
+            <span>{formatTime(duration)}</span>
+          </div>
+        </div>
+        
+        {/* Desktop main controls */}
+        <div className="flex items-center justify-center gap-10 mb-6">
+          <button onClick={playPrevious} className="w-14 h-14 flex items-center justify-center text-white hover:text-[#00FFAA] transition-colors"><SkipBack weight="fill" size={30} /></button>
+          <button onClick={togglePlayPause} className="w-20 h-20 flex items-center justify-center rounded-full" style={{ background: 'linear-gradient(135deg, #00FFAA, #00CC88)', boxShadow: '0 0 30px rgba(0, 255, 170, 0.6)' }}>
+            {isPlaying ? <Pause weight="fill" size={36} className="text-[#0A0A0F]" /> : <Play weight="fill" size={36} className="text-[#0A0A0F]" />}
+          </button>
+          <button onClick={playNext} className="w-14 h-14 flex items-center justify-center text-white hover:text-[#00FFAA] transition-colors"><SkipForward weight="fill" size={30} /></button>
+        </div>
+        
+        {/* Desktop secondary controls */}
+        <div className="flex items-center justify-between">
+          <button onClick={toggleFavorite} className="w-10 h-10 flex items-center justify-center rounded-full" style={isFavorite ? { color: '#FF00FF' } : { color: '#8A8A9A' }}>
+            <Heart weight={isFavorite ? "fill" : "regular"} size={24} />
+          </button>
+          <div className="flex items-center gap-2 flex-1 mx-4">
+            <VolumeIcon size={20} className="text-[#8A8A9A]" />
+            <input type="range" min="0" max="1" step="0.01" value={volume} onChange={(e) => changeVolume(parseFloat(e.target.value))} className="flex-1 h-1 rounded-full appearance-none cursor-pointer" />
+          </div>
+          <button onClick={() => setShowLyrics(!showLyrics)} className="w-10 h-10 flex items-center justify-center rounded-full" style={showLyrics ? { color: '#00FFAA' } : { color: '#8A8A9A' }}>
+            <TextAa size={24} />
+          </button>
+        </div>
+      </div>
+      
+      {/* Mobile: Content */}
+      <div className="flex-1 flex flex-col items-center justify-center px-6 overflow-hidden lg:hidden">
         {showLyrics ? (
           <div className="w-full h-full max-h-[55vh]">
             <div className="flex items-center justify-between mb-4">
@@ -1387,14 +1779,64 @@ const FullScreenPlayer = ({ onClose, tracks }) => {
         ) : (
           <>
             <div className="relative">
-              <img 
-                src={currentTrack.cover_url}
-                alt={currentTrack.title}
-                className="w-full max-w-[280px] aspect-square rounded-3xl object-cover"
-                style={{ boxShadow: '0 0 40px rgba(0, 255, 170, 0.3), 0 0 80px rgba(255, 0, 255, 0.2)' }}
-              />
+              {currentTrack.cover_url ? (
+                <img 
+                  src={currentTrack.cover_url}
+                  alt={currentTrack.title}
+                  className="w-full max-w-[280px] aspect-square rounded-3xl object-cover"
+                  style={{ boxShadow: activeDspLabel ? '0 0 50px rgba(255, 0, 255, 0.4), 0 0 80px rgba(0, 255, 170, 0.2)' : '0 0 40px rgba(0, 255, 170, 0.3), 0 0 80px rgba(255, 0, 255, 0.2)' }}
+                />
+              ) : (
+                <div 
+                  className="w-full max-w-[280px] aspect-square rounded-3xl flex items-center justify-center"
+                  style={{ background: 'linear-gradient(135deg, #12121A, #1A1A25)', border: '1px solid rgba(0, 255, 170, 0.2)', boxShadow: activeDspLabel ? '0 0 50px rgba(255, 0, 255, 0.4)' : '0 0 40px rgba(0, 255, 170, 0.3)' }}
+                >
+                  <MusicNoteSimple size={80} className="text-[#00FFAA]/30" />
+                </div>
+              )}
+              {/* IA Active badge overlay */}
+              {activeDspLabel && isPlaying && (
+                <div 
+                  data-testid="dsp-active-badge"
+                  className="absolute -bottom-2 left-1/2 -translate-x-1/2 flex items-center gap-2 px-4 py-1.5 rounded-full"
+                  style={{
+                    background: 'linear-gradient(135deg, rgba(255, 0, 255, 0.8), rgba(0, 255, 170, 0.6))',
+                    boxShadow: '0 0 20px rgba(255, 0, 255, 0.5), 0 0 40px rgba(0, 255, 170, 0.3)',
+                    animation: 'pulse 2s ease-in-out infinite'
+                  }}
+                >
+                  <Brain size={14} className="text-white" />
+                  <span className="text-white text-[10px] font-orbitron font-bold tracking-wider">{activeDspLabel}</span>
+                </div>
+              )}
             </div>
-            <div className="mt-8 text-center w-full">
+            
+            {/* Real-time waveform visualizer */}
+            {isPlaying && (
+              <div className="flex items-end justify-center gap-[3px] mt-4 h-8" data-testid="waveform-visualizer">
+                {Array.from({ length: 24 }).map((_, i) => {
+                  const val = analyserData[i % analyserData.length] || 0;
+                  const height = Math.max(3, (val / 255) * 32);
+                  const color = activeDspLabel ? 
+                    `hsl(${280 + (i * 4)}, 100%, ${50 + (val / 255) * 30}%)` : 
+                    `rgba(0, 255, 170, ${0.3 + (val / 255) * 0.7})`;
+                  return (
+                    <div
+                      key={i}
+                      className="rounded-full transition-all duration-75"
+                      style={{
+                        width: 3,
+                        height: `${height}px`,
+                        backgroundColor: color,
+                        boxShadow: activeDspLabel ? `0 0 4px ${color}` : 'none',
+                      }}
+                    />
+                  );
+                })}
+              </div>
+            )}
+            
+            <div className="mt-6 text-center w-full">
               <h2 className="text-white text-2xl font-orbitron font-bold tracking-tight truncate">
                 {currentTrack.title}
               </h2>
@@ -1405,8 +1847,8 @@ const FullScreenPlayer = ({ onClose, tracks }) => {
         )}
       </div>
       
-      {/* Controls */}
-      <div className="px-6 pb-8">
+      {/* Mobile: Controls */}
+      <div className="px-6 pb-8 lg:hidden">
         {/* Extra controls */}
         <div className="flex items-center justify-center gap-6 mb-4">
           <button onClick={() => setShowSleepTimer(true)} className="text-[#8A8A9A] hover:text-[#FF00FF] transition-colors">
@@ -1493,16 +1935,31 @@ const TrackItem = ({ track, index, onPlay, onAddToQueue }) => {
       style={{ backgroundColor: 'transparent' }}
     >
       <span className="w-6 text-[#8A8A9A] text-sm font-rajdhani">{index + 1}</span>
-      <img 
-        src={track.cover_url} 
-        alt={track.title}
-        onClick={() => onPlay(track)}
-        className="w-12 h-12 rounded-lg object-cover cursor-pointer"
-        style={{ boxShadow: '0 0 10px rgba(0, 255, 170, 0.2)' }}
-      />
+      {track.cover_url ? (
+        <img 
+          src={track.cover_url} 
+          alt={track.title}
+          onClick={() => onPlay(track)}
+          className="w-12 h-12 rounded-lg object-cover cursor-pointer"
+          style={{ boxShadow: '0 0 10px rgba(0, 255, 170, 0.2)' }}
+        />
+      ) : (
+        <div 
+          onClick={() => onPlay(track)}
+          className="w-12 h-12 rounded-lg flex items-center justify-center cursor-pointer"
+          style={{ background: 'linear-gradient(135deg, #1A1A25, #12121A)', border: '1px solid rgba(0, 255, 170, 0.2)' }}
+        >
+          <MusicNoteSimple size={20} className="text-[#00FFAA]" />
+        </div>
+      )}
       <div className="flex-1 min-w-0" onClick={() => onPlay(track)}>
         <p className="text-white font-semibold text-sm truncate font-rajdhani">{track.title}</p>
-        <p className="text-[#8A8A9A] text-xs truncate font-rajdhani">{track.artist}</p>
+        <div className="flex items-center gap-2">
+          <p className="text-[#8A8A9A] text-xs truncate font-rajdhani">{track.artist}</p>
+          {track.isLocal && (
+            <span className="text-[9px] px-1.5 py-0.5 rounded font-rajdhani font-bold" style={{ background: 'rgba(0, 255, 170, 0.15)', color: '#00FFAA', border: '1px solid rgba(0, 255, 170, 0.3)' }}>LOCAL</span>
+          )}
+        </div>
       </div>
       <button 
         onClick={() => addToQueue(track)}
@@ -1511,7 +1968,7 @@ const TrackItem = ({ track, index, onPlay, onAddToQueue }) => {
       >
         <Queue size={18} />
       </button>
-      <span className="text-[#8A8A9A] text-sm font-rajdhani">{formatTime(track.duration)}</span>
+      <span className="text-[#8A8A9A] text-sm font-rajdhani">{track.duration ? formatTime(track.duration) : ""}</span>
     </div>
   );
 };
@@ -1521,11 +1978,12 @@ const HomeScreen = ({ tracks, playlists, onPlayTrack }) => {
   const { setShowPurchaseScreen, isPremium, trialDaysLeft } = usePremium();
   
   return (
-    <div className="pb-[180px]">
+    <div className="pb-[180px] lg:pb-24">
       {/* Header */}
       <div className="flex items-center justify-between mb-4">
         <div>
-          <h1 className="text-3xl font-orbitron font-black tracking-wider neon-gradient">{APP_NAME}</h1>
+          <h1 className="text-3xl lg:text-4xl font-orbitron font-black tracking-wider neon-gradient lg:hidden">{APP_NAME}</h1>
+          <h1 className="hidden lg:block text-2xl font-orbitron font-black tracking-wider neon-gradient">DISCOVER</h1>
           <p className="text-[#8A8A9A] text-sm font-rajdhani mt-1">AI-Powered Music Experience</p>
         </div>
         <button 
@@ -1569,12 +2027,13 @@ const HomeScreen = ({ tracks, playlists, onPlayTrack }) => {
       )}
       
       {/* AI Features Banner */}
-      <div className="mb-6 p-4 rounded-2xl ai-card">
-        <div className="flex items-center gap-3 mb-3">
+      <div className="mb-6 p-4 rounded-2xl ai-card lg:flex lg:items-center lg:justify-between">
+        <div className="flex items-center gap-3 mb-3 lg:mb-0">
           <Brain size={24} className="text-[#FF00FF]" />
-          <span className="font-orbitron font-bold text-white">AI FEATURES</span>
+          <span className="font-orbitron font-bold text-white text-sm">AI FEATURES</span>
+          <p className="hidden lg:block text-[#8A8A9A] text-xs font-rajdhani ml-2">L'IA ne génère pas de musique — elle optimise votre expérience audio</p>
         </div>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
           <div className="flex items-center gap-2 text-sm font-rajdhani text-[#8A8A9A]">
             <Gauge size={16} className="text-[#00FFAA]" /> Adaptive DSP
           </div>
@@ -1593,7 +2052,7 @@ const HomeScreen = ({ tracks, playlists, onPlayTrack }) => {
       {/* Recently Added */}
       <section className="mb-8">
         <h2 className="text-white text-xl font-orbitron font-semibold mb-4">RECENT</h2>
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           {tracks.slice(0, 4).map((track) => (
             <div 
               key={track.id}
@@ -1647,10 +2106,10 @@ const SearchScreen = ({ onPlayTrack }) => {
   };
   
   return (
-    <div className="pb-[180px]">
+    <div className="pb-[180px] lg:pb-24">
       <h1 className="text-3xl font-orbitron font-bold tracking-wider mb-6 neon-gradient">SEARCH</h1>
       
-      <form onSubmit={handleSearch} className="mb-6">
+      <form onSubmit={handleSearch} className="mb-6 lg:max-w-[600px]">
         <div className="relative">
           <MagnifyingGlass size={20} className="absolute left-4 top-1/2 -translate-y-1/2 text-[#00FFAA]" />
           <input
@@ -1686,9 +2145,12 @@ const SearchScreen = ({ onPlayTrack }) => {
 };
 
 // Library Screen
-const LibraryScreen = ({ tracks, onPlayTrack }) => {
+const LibraryScreen = ({ tracks, localTracks, setLocalTracks, onPlayTrack }) => {
   const [favorites, setFavorites] = useState([]);
   const [activeTab, setActiveTab] = useState("all");
+  const [scanning, setScanning] = useState(false);
+  const [scanProgress, setScanProgress] = useState({ current: 0, total: 0 });
+  const fileInputRef = useRef(null);
   
   useEffect(() => { fetchFavorites(); }, []);
   
@@ -1701,25 +2163,211 @@ const LibraryScreen = ({ tracks, onPlayTrack }) => {
     }
   };
   
-  const displayTracks = activeTab === "favorites" ? favorites : tracks;
+  // Extract embedded cover art from tags
+  // (handled by parseAudioTags now)
+  
+  // Read metadata from a single audio file
+  const readFileTags = (file) => {
+    return new Promise((resolve) => {
+      const localUrl = URL.createObjectURL(file);
+      const fallback = {
+        id: `local-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        title: file.name.replace(/\.[^/.]+$/, ""),
+        artist: "Artiste inconnu",
+        album: "Album inconnu",
+        genre: "Unknown",
+        cover_url: null,
+        localUrl,
+        duration_text: "",
+        isLocal: true,
+      };
+      
+      // Read first 256KB for tags (ID3 headers are at the beginning)
+      const slice = file.slice(0, 256 * 1024);
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const tags = parseAudioTags(reader.result);
+          resolve({
+            ...fallback,
+            title: tags.title || fallback.title,
+            artist: tags.artist || fallback.artist,
+            album: tags.album || fallback.album,
+            genre: tags.genre || "Unknown",
+            cover_url: tags.picture || null,
+          });
+        } catch {
+          resolve(fallback);
+        }
+      };
+      reader.onerror = () => resolve(fallback);
+      reader.readAsArrayBuffer(slice);
+    });
+  };
+  
+  // Handle file selection (input or drag)
+  const handleFiles = async (files) => {
+    const audioExts = [".mp3", ".flac", ".wav", ".m4a", ".ogg", ".aac", ".wma", ".opus"];
+    const audioFiles = Array.from(files).filter(f => 
+      audioExts.some(ext => f.name.toLowerCase().endsWith(ext)) || f.type.startsWith("audio/")
+    );
+    
+    if (audioFiles.length === 0) return;
+    
+    setScanning(true);
+    setScanProgress({ current: 0, total: audioFiles.length });
+    
+    const newTracks = [];
+    for (let i = 0; i < audioFiles.length; i++) {
+      const track = await readFileTags(audioFiles[i]);
+      newTracks.push(track);
+      setScanProgress({ current: i + 1, total: audioFiles.length });
+    }
+    
+    setLocalTracks(prev => [...prev, ...newTracks]);
+    setScanning(false);
+    setActiveTab("local");
+  };
+  
+  // Use File System Access API for folder (desktop) or fallback
+  const handleBrowse = async () => {
+    if (window.showDirectoryPicker) {
+      try {
+        const dirHandle = await window.showDirectoryPicker();
+        const files = [];
+        const audioExts = [".mp3", ".flac", ".wav", ".m4a", ".ogg", ".aac", ".wma", ".opus"];
+        
+        const scanDir = async (handle, depth = 0) => {
+          if (depth > 3) return; // Limit recursion depth
+          for await (const entry of handle.values()) {
+            if (entry.kind === "file" && audioExts.some(ext => entry.name.toLowerCase().endsWith(ext))) {
+              const file = await entry.getFile();
+              files.push(file);
+            } else if (entry.kind === "directory" && depth < 3) {
+              await scanDir(entry, depth + 1);
+            }
+          }
+        };
+        
+        setScanning(true);
+        setScanProgress({ current: 0, total: 0 });
+        await scanDir(dirHandle);
+        
+        if (files.length > 0) {
+          await handleFiles(files);
+        } else {
+          setScanning(false);
+        }
+      } catch (err) {
+        if (err.name !== "AbortError") console.error(err);
+        setScanning(false);
+      }
+    } else {
+      fileInputRef.current?.click();
+    }
+  };
+  
+  const displayTracks = activeTab === "favorites" ? favorites 
+    : activeTab === "local" ? localTracks 
+    : tracks;
+  
+  const allTracks = [...tracks, ...localTracks];
   
   return (
-    <div className="pb-[180px]">
+    <div className="pb-[180px] lg:pb-24">
       <h1 className="text-3xl font-orbitron font-bold tracking-wider mb-6 neon-gradient">LIBRARY</h1>
       
-      <div className="flex gap-2 mb-6">
+      {/* Hidden file input for mobile / fallback */}
+      <input 
+        ref={fileInputRef}
+        type="file"
+        accept="audio/*"
+        multiple
+        className="hidden"
+        onChange={(e) => handleFiles(e.target.files)}
+        data-testid="file-input"
+      />
+      
+      {/* Browse button */}
+      <button
+        onClick={handleBrowse}
+        disabled={scanning}
+        data-testid="browse-files-btn"
+        className="w-full mb-6 p-4 rounded-2xl flex items-center gap-4 transition-all"
+        style={{ 
+          background: scanning 
+            ? 'linear-gradient(135deg, rgba(0, 255, 170, 0.1), rgba(255, 0, 255, 0.05))' 
+            : 'linear-gradient(135deg, rgba(0, 255, 170, 0.15), rgba(255, 0, 255, 0.1))',
+          border: '1px solid rgba(0, 255, 170, 0.3)',
+          boxShadow: '0 0 20px rgba(0, 255, 170, 0.1)',
+        }}
+      >
+        <div 
+          className="w-12 h-12 rounded-xl flex items-center justify-center shrink-0"
+          style={{ background: 'linear-gradient(135deg, #00FFAA, #00CC88)' }}
+        >
+          {scanning ? (
+            <Spinner size={24} className="text-[#0A0A0F] animate-spin" />
+          ) : (
+            <FolderOpen weight="fill" size={24} className="text-[#0A0A0F]" />
+          )}
+        </div>
+        <div className="text-left flex-1">
+          <p className="text-white font-rajdhani font-bold text-base">
+            {scanning ? "SCAN EN COURS..." : "PARCOURIR MES FICHIERS"}
+          </p>
+          <p className="text-[#8A8A9A] text-xs font-rajdhani">
+            {scanning 
+              ? `${scanProgress.current} / ${scanProgress.total} fichiers analysés`
+              : "MP3, FLAC, WAV, M4A, OGG — Scanner un dossier ou choisir des fichiers"
+            }
+          </p>
+        </div>
+        {!scanning && (
+          <MagnifyingGlass size={20} className="text-[#00FFAA] shrink-0" />
+        )}
+      </button>
+      
+      {/* Scan progress bar */}
+      {scanning && scanProgress.total > 0 && (
+        <div className="mb-4 h-1 rounded-full overflow-hidden" style={{ backgroundColor: 'rgba(0, 255, 170, 0.1)' }}>
+          <div 
+            className="h-full rounded-full transition-all duration-300"
+            style={{ 
+              width: `${(scanProgress.current / scanProgress.total) * 100}%`,
+              background: 'linear-gradient(90deg, #00FFAA, #FF00FF)'
+            }}
+          />
+        </div>
+      )}
+      
+      {/* Tabs */}
+      <div className="flex gap-2 mb-6 flex-wrap">
         <button
           onClick={() => setActiveTab("all")}
+          data-testid="tab-all"
           className="px-4 py-2 rounded-full text-sm font-rajdhani font-semibold"
           style={{ 
             backgroundColor: activeTab === "all" ? '#00FFAA' : '#1A1A25',
             color: activeTab === "all" ? '#0A0A0F' : '#8A8A9A'
           }}
         >
-          ALL TRACKS
+          ALL TRACKS ({tracks.length})
+        </button>
+        <button
+          onClick={() => setActiveTab("local")}
+          data-testid="tab-local"
+          className="px-4 py-2 rounded-full text-sm font-rajdhani font-semibold flex items-center gap-2"
+          style={{ 
+            backgroundColor: activeTab === "local" ? '#00FFAA' : '#1A1A25',
+            color: activeTab === "local" ? '#0A0A0F' : '#8A8A9A'
+          }}
+        >
+          <MusicNoteSimple weight="fill" size={14} /> MES FICHIERS ({localTracks.length})
         </button>
         <button
           onClick={() => { setActiveTab("favorites"); fetchFavorites(); }}
+          data-testid="tab-favorites"
           className="px-4 py-2 rounded-full text-sm font-rajdhani font-semibold flex items-center gap-2"
           style={{ 
             backgroundColor: activeTab === "favorites" ? '#FF00FF' : '#1A1A25',
@@ -1730,10 +2378,26 @@ const LibraryScreen = ({ tracks, onPlayTrack }) => {
         </button>
       </div>
       
+      {/* Track list */}
       {displayTracks.length === 0 ? (
         <div className="text-center py-12">
-          <Heart size={48} className="text-[#1A1A25] mx-auto mb-4" />
-          <p className="text-[#8A8A9A] font-rajdhani">No favorites yet</p>
+          {activeTab === "local" ? (
+            <>
+              <FolderOpen size={48} className="mx-auto mb-4" style={{ color: '#1A1A25' }} />
+              <p className="text-[#8A8A9A] font-rajdhani mb-2">Aucun fichier local</p>
+              <p className="text-[#8A8A9A]/60 text-sm font-rajdhani">Cliquez sur "Parcourir mes fichiers" pour ajouter vos musiques</p>
+            </>
+          ) : activeTab === "favorites" ? (
+            <>
+              <Heart size={48} className="mx-auto mb-4" style={{ color: '#1A1A25' }} />
+              <p className="text-[#8A8A9A] font-rajdhani">Aucun favori</p>
+            </>
+          ) : (
+            <>
+              <MusicNote size={48} className="mx-auto mb-4" style={{ color: '#1A1A25' }} />
+              <p className="text-[#8A8A9A] font-rajdhani">Aucun morceau</p>
+            </>
+          )}
         </div>
       ) : (
         <div className="neon-card">
@@ -1771,7 +2435,7 @@ const AIPlaylistScreen = ({ onPlayTrack }) => {
   };
   
   return (
-    <div className="pb-[180px]">
+    <div className="pb-[180px] lg:pb-24">
       <div className="flex items-center gap-3 mb-2">
         <div className="w-10 h-10 rounded-full flex items-center justify-center" style={{ background: 'linear-gradient(135deg, #FF00FF, #00FFAA)' }}>
           <Brain weight="fill" size={20} className="text-white" />
@@ -1871,7 +2535,7 @@ const BottomNav = ({ activeTab, onTabChange }) => {
   return (
     <nav 
       data-testid="bottom-navigation"
-      className="fixed bottom-0 left-0 w-full z-[100] glass-neon"
+      className="fixed bottom-0 left-0 w-full z-[100] glass-neon lg:hidden"
       style={{ backgroundColor: 'rgba(10, 10, 15, 0.95)', borderTop: '1px solid rgba(0, 255, 170, 0.2)', paddingBottom: 'max(env(safe-area-inset-bottom, 16px), 16px)' }}
     >
       <div className="flex items-center justify-around py-3">
@@ -1954,19 +2618,60 @@ function App() {
 const AppContent = ({ tracks, playlists, activeTab, setActiveTab, showFullPlayer, setShowFullPlayer }) => {
   const { playTrack, currentTrack } = useAudio();
   const { showPurchaseScreen, setShowPurchaseScreen } = usePremium();
+  const [localTracks, setLocalTracks] = useState([]);
   
   const handlePlayTrack = (track) => { playTrack(track); };
+  
+  const sidebarTabs = [
+    { id: "home", icon: House, label: "HOME" },
+    { id: "search", icon: MagnifyingGlass, label: "SEARCH" },
+    { id: "library", icon: Playlist, label: "LIBRARY" },
+    { id: "ai", icon: Brain, label: "AI STUDIO" },
+  ];
   
   return (
     <div className="min-h-screen" style={{ backgroundColor: '#0A0A0F' }}>
       {showPurchaseScreen && <PurchaseScreen onClose={() => setShowPurchaseScreen(false)} />}
       
-      <main className="px-4 pt-6">
-        {activeTab === "home" && <HomeScreen tracks={tracks} playlists={playlists} onPlayTrack={handlePlayTrack} />}
-        {activeTab === "search" && <SearchScreen onPlayTrack={handlePlayTrack} />}
-        {activeTab === "library" && <LibraryScreen tracks={tracks} onPlayTrack={handlePlayTrack} />}
-        {activeTab === "ai" && <AIPlaylistScreen onPlayTrack={handlePlayTrack} />}
-      </main>
+      {/* Desktop Sidebar */}
+      <aside className="hidden lg:flex fixed left-0 top-0 bottom-0 w-[240px] flex-col py-6 z-[100]" style={{ background: 'linear-gradient(180deg, #0A0A0F 0%, #12121A 100%)', borderRight: '1px solid rgba(0, 255, 170, 0.15)' }}>
+        <div className="px-6 mb-8">
+          <h1 className="text-xl font-orbitron font-black tracking-wider neon-gradient">{APP_NAME}</h1>
+          <p className="text-[#8A8A9A] text-[10px] font-rajdhani mt-1 tracking-wider">AI-Powered Music</p>
+        </div>
+        <nav className="flex-1 px-3">
+          {sidebarTabs.map(({ id, icon: Icon, label }) => (
+            <button
+              key={id}
+              onClick={() => setActiveTab(id)}
+              data-testid={`sidebar-${id}`}
+              className="w-full flex items-center gap-3 px-4 py-3 rounded-xl mb-1 transition-all text-left"
+              style={{ 
+                backgroundColor: activeTab === id ? 'rgba(0, 255, 170, 0.1)' : 'transparent',
+                color: activeTab === id ? (id === 'ai' ? '#FF00FF' : '#00FFAA') : '#8A8A9A',
+                borderLeft: activeTab === id ? '3px solid' : '3px solid transparent',
+                borderColor: activeTab === id ? (id === 'ai' ? '#FF00FF' : '#00FFAA') : 'transparent',
+              }}
+            >
+              <Icon weight={activeTab === id ? "fill" : "regular"} size={20} />
+              <span className="text-sm font-rajdhani font-semibold">{label}</span>
+            </button>
+          ))}
+        </nav>
+        <div className="px-3 mt-auto">
+          <div className="mx-3 mb-4 h-px" style={{ background: 'linear-gradient(90deg, transparent, rgba(0, 255, 170, 0.3), transparent)' }} />
+          <p className="px-4 text-[10px] text-[#8A8A9A]/50 font-rajdhani">v1.0 — NIDALUM</p>
+        </div>
+      </aside>
+      
+      <div className="lg:ml-[240px]">
+        <main className="px-4 pt-6 lg:px-8 lg:pt-8 lg:max-w-[1200px]">
+          {activeTab === "home" && <HomeScreen tracks={tracks} playlists={playlists} onPlayTrack={handlePlayTrack} />}
+          {activeTab === "search" && <SearchScreen onPlayTrack={handlePlayTrack} />}
+          {activeTab === "library" && <LibraryScreen tracks={tracks} localTracks={localTracks} setLocalTracks={setLocalTracks} onPlayTrack={handlePlayTrack} />}
+          {activeTab === "ai" && <AIPlaylistScreen onPlayTrack={handlePlayTrack} />}
+        </main>
+      </div>
       
       {currentTrack && !showFullPlayer && <MiniPlayer onExpand={() => setShowFullPlayer(true)} />}
       {showFullPlayer && <FullScreenPlayer onClose={() => setShowFullPlayer(false)} tracks={tracks} />}
