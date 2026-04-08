@@ -77,7 +77,7 @@ const AI_CAPABILITIES = [
 
 export default function AIStudioScreen() {
   const { colors } = useTheme();
-  const { playTrack, dspActive, setDspActive } = useAudio();
+  const { playTrack, dspActive, setDspActive, bassBoost, setBassBoost, trebleBoost, setTrebleBoost, currentTrack } = useAudio();
   const [selectedMood, setSelectedMood] = useState<string | null>(null);
   const [promptText, setPromptText] = useState('');
   const [loading, setLoading] = useState(false);
@@ -237,6 +237,30 @@ export default function AIStudioScreen() {
                     <Text style={[styles.capDescription, { color: colors.textSecondary }]}>
                       {cap.description}
                     </Text>
+                    {/* Action buttons for each capability */}
+                    {cap.id === 'smart-playlists' && (
+                      <TouchableOpacity
+                        style={[styles.capActionBtn, { backgroundColor: cap.color }]}
+                        onPress={() => {
+                          setSelectedMood('chill');
+                          generateSmartPlaylist();
+                        }}
+                      >
+                        <Ionicons name="sparkles" size={16} color={NIDALUM_COLORS.background} />
+                        <Text style={styles.capActionText}>Generer une playlist maintenant</Text>
+                      </TouchableOpacity>
+                    )}
+                    {cap.id === 'cover-ai' && (
+                      <TouchableOpacity
+                        style={[styles.capActionBtn, { backgroundColor: cap.color }]}
+                        onPress={() => {
+                          Alert.alert('Covers IA', 'Allez sur le Player et appuyez sur la pochette pour generer un cover IA.');
+                        }}
+                      >
+                        <Ionicons name="image" size={16} color={NIDALUM_COLORS.background} />
+                        <Text style={styles.capActionText}>Voir dans le Player</Text>
+                      </TouchableOpacity>
+                    )}
                   </View>
                 )}
               </TouchableOpacity>
@@ -345,10 +369,21 @@ export default function AIStudioScreen() {
               <TouchableOpacity
                 style={[styles.playAllButton, { backgroundColor: colors.primary }]}
                 onPress={() => {
-                  // Play all recommendations as a queue from demo tracks
-                  const playableTracks = DEMO_TRACKS.slice(0, Math.min(recommendations.recommendations.length, DEMO_TRACKS.length));
-                  if (playableTracks.length > 0) {
-                    playTrack(playableTracks[0], playableTracks);
+                  // Match AI recommendations to actual library tracks
+                  const matchedTracks = recommendations.recommendations
+                    .map((rec: any) => {
+                      const match = DEMO_TRACKS.find(
+                        (dt) => dt.title.toLowerCase() === rec.title.toLowerCase()
+                      );
+                      return match || null;
+                    })
+                    .filter(Boolean);
+                  if (matchedTracks.length > 0) {
+                    playTrack(matchedTracks[0], matchedTracks);
+                  } else {
+                    // Fallback: play first N demo tracks
+                    const fallback = DEMO_TRACKS.slice(0, Math.min(recommendations.recommendations.length, DEMO_TRACKS.length));
+                    if (fallback.length > 0) playTrack(fallback[0], fallback);
                   }
                 }}
               >
@@ -357,14 +392,21 @@ export default function AIStudioScreen() {
               </TouchableOpacity>
 
               {recommendations.recommendations.map((rec: any, index: number) => {
-                const demoTrack = DEMO_TRACKS[index % DEMO_TRACKS.length];
+                // Find the exact matching demo track
+                const matchedTrack = DEMO_TRACKS.find(
+                  (dt) => dt.title.toLowerCase() === rec.title.toLowerCase()
+                ) || DEMO_TRACKS[index % DEMO_TRACKS.length];
+
                 return (
                   <TouchableOpacity
                     key={index}
                     style={styles.resultItem}
                     onPress={() => {
-                      const playableTracks = DEMO_TRACKS.slice(0, Math.min(recommendations.recommendations.length, DEMO_TRACKS.length));
-                      playTrack(demoTrack, playableTracks);
+                      const allMatched = recommendations.recommendations
+                        .map((r: any) => DEMO_TRACKS.find((dt) => dt.title.toLowerCase() === r.title.toLowerCase()))
+                        .filter(Boolean);
+                      const queue = allMatched.length > 0 ? allMatched : DEMO_TRACKS.slice(0, recommendations.recommendations.length);
+                      playTrack(matchedTrack, queue);
                     }}
                     activeOpacity={0.7}
                   >
@@ -372,9 +414,9 @@ export default function AIStudioScreen() {
                       <Text style={styles.resultNumberText}>{index + 1}</Text>
                     </View>
                     <View style={styles.resultInfo}>
-                      <Text style={[styles.resultTitle, { color: colors.text }]}>{rec.title}</Text>
+                      <Text style={[styles.resultTitle, { color: colors.text }]}>{matchedTrack.title}</Text>
                       <Text style={[styles.resultArtist, { color: colors.textSecondary }]}>
-                        {rec.artist} {'\u2022'} {rec.genre}
+                        {matchedTrack.artist} {'\u2022'} {matchedTrack.genre}
                       </Text>
                       {rec.reason && (
                         <Text style={[styles.resultReason, { color: NIDALUM_COLORS.secondary }]}>
@@ -512,6 +554,20 @@ const styles = StyleSheet.create({
   capDescription: {
     fontSize: 13,
     lineHeight: 19,
+  },
+  capActionBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 10,
+    borderRadius: 10,
+    marginTop: 12,
+    gap: 8,
+  },
+  capActionText: {
+    color: NIDALUM_COLORS.background,
+    fontSize: 13,
+    fontWeight: '700',
   },
   // Mood Grid
   moodGrid: {

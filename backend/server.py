@@ -518,62 +518,67 @@ async def update_user_settings(user_id: str, updates: UserSettingsUpdate):
 async def get_ai_recommendations(request: AIRecommendationRequest):
     if not EMERGENT_LLM_KEY:
         raise HTTPException(status_code=500, detail="AI features not configured")
-    
-    # Get user's listening history
-    history = await db.listening_history.find(
-        {"user_id": request.user_id}
-    ).sort("played_at", -1).limit(50).to_list(50)
-    
-    # Get track details for history
-    track_ids = [h["track_id"] for h in history]
-    tracks = await db.tracks.find({"id": {"$in": track_ids}}).to_list(50)
-    
-    # Build context for AI
-    listening_context = []
-    for track in tracks:
-        listening_context.append(f"- {track.get('title', 'Unknown')} by {track.get('artist', 'Unknown')} ({track.get('genre', 'Unknown genre')})")
-    
-    mood_context = f"Current mood: {request.mood}" if request.mood else ""
-    activity_context = f"Activity: {request.activity}" if request.activity else ""
-    
-    prompt = f"""Based on the user's listening history and preferences, suggest {request.num_tracks} song recommendations.
 
-Recent listening history:
-{chr(10).join(listening_context[:20]) if listening_context else 'No history available'}
+    # The REAL library tracks available in NIDALUM
+    library_tracks = [
+        {"title": "Neon Dreams", "artist": "Synthwave Collective", "genre": "Synthwave", "mood": "energetic", "id": "demo_1"},
+        {"title": "Digital Rain", "artist": "Cyber Protocol", "genre": "Electronic", "mood": "focus", "id": "demo_2"},
+        {"title": "Stellar Voyage", "artist": "Cosmos Audio", "genre": "Space Ambient", "mood": "relaxed", "id": "demo_3"},
+        {"title": "Bass Reactor", "artist": "SubFreq", "genre": "Drum & Bass", "mood": "energetic", "id": "demo_4"},
+        {"title": "Sunset Memories", "artist": "ChillMaster", "genre": "Chillwave", "mood": "nostalgic", "id": "demo_5"},
+        {"title": "Pulse Width", "artist": "Analog Dreams", "genre": "Electronic", "mood": "focus", "id": "demo_6"},
+        {"title": "Northern Lights", "artist": "Aurora Borealis", "genre": "Ambient", "mood": "chill", "id": "demo_7"},
+        {"title": "Chrome Future", "artist": "RetroWave", "genre": "Synthwave", "mood": "energetic", "id": "demo_8"},
+        {"title": "Ocean Floor", "artist": "Deep Blue", "genre": "Ambient", "mood": "relaxed", "id": "demo_9"},
+        {"title": "Electric Soul", "artist": "Neon Vibe", "genre": "Electronic", "mood": "happy", "id": "demo_10"},
+        {"title": "Gravity Wave", "artist": "Quantum Beat", "genre": "Drum & Bass", "mood": "energetic", "id": "demo_11"},
+        {"title": "Midnight Drive", "artist": "SynthCity", "genre": "Synthwave", "mood": "nostalgic", "id": "demo_12"},
+    ]
+
+    library_str = "\n".join([f'- "{t["title"]}" by {t["artist"]} (genre: {t["genre"]}, mood: {t["mood"]})' for t in library_tracks])
+
+    mood_context = f"Current mood: {request.mood}" if request.mood else ""
+    activity_context = f"Activity/request: {request.activity}" if request.activity else ""
+
+    prompt = f"""You are the NIDALUM playlist AI. The user wants a smart playlist.
 
 {mood_context}
 {activity_context}
 
-Provide recommendations in JSON format with the following structure:
+HERE IS THE USER'S COMPLETE MUSIC LIBRARY (you MUST only pick from these tracks):
+{library_str}
+
+Select {min(request.num_tracks, len(library_tracks))} tracks from the library above that best match the user's mood/request.
+Order them to create a great listening flow.
+
+Respond ONLY in this exact JSON format:
 {{
   "recommendations": [
     {{
-      "title": "Song Title",
-      "artist": "Artist Name",
+      "title": "EXACT track title from library",
+      "artist": "EXACT artist from library",
       "genre": "Genre",
-      "reason": "Why this song fits"
+      "reason": "Short reason in French why this track fits"
     }}
   ],
-  "playlist_name": "A creative name for this playlist",
-  "description": "Brief description of the playlist vibe"
+  "playlist_name": "Creative playlist name in French",
+  "description": "Short description in French"
 }}
 
-Only respond with the JSON, no other text."""
+CRITICAL: Use ONLY tracks from the library list above. Do NOT invent tracks."""
 
     try:
         chat = LlmChat(
             api_key=EMERGENT_LLM_KEY,
             session_id=f"nidalum-ai-{request.user_id}",
-            system_message="You are a music recommendation AI for NIDALUM, a premium music player app. You have extensive knowledge of all music genres and can create perfect playlists."
-        ).with_model("openai", "gpt-5.2")
-        
+            system_message="You are a music recommendation AI for NIDALUM. You MUST ONLY recommend tracks from the user's actual library. Never invent tracks."
+        ).with_model("openai", "gpt-4.1-nano")
+
         user_message = UserMessage(text=prompt)
         response = await chat.send_message(user_message)
-        
-        # Parse JSON response
+
         import json
         try:
-            # Clean the response
             response_text = response.strip()
             if response_text.startswith("```json"):
                 response_text = response_text[7:]
@@ -585,7 +590,7 @@ Only respond with the JSON, no other text."""
             return recommendations
         except json.JSONDecodeError:
             return {"recommendations": [], "raw_response": response, "error": "Failed to parse AI response"}
-            
+
     except Exception as e:
         logger.error(f"AI recommendation error: {str(e)}")
         raise HTTPException(status_code=500, detail=f"AI error: {str(e)}")
@@ -599,16 +604,17 @@ async def generate_lyrics(request: LyricsRequest):
         chat = LlmChat(
             api_key=EMERGENT_LLM_KEY,
             session_id=f"nidalum-lyrics-{request.title[:20]}",
-            system_message="You are a creative songwriter for the NIDALUM music app. Generate realistic, artistic song lyrics."
+            system_message="You are a lyrics expert with encyclopedic knowledge of song lyrics across all genres and eras. Your job is to recall the REAL, OFFICIAL lyrics of songs. If you know the real lyrics, provide them exactly. If you do not know the exact lyrics, say so honestly with a short message and provide your best approximation clearly marked as approximate."
         ).with_model("openai", "gpt-4.1-nano")
 
-        prompt = f"""Write complete song lyrics for a track titled "{request.title}" by {request.artist}.
-Genre: {request.genre or 'Electronic'}
-Mood: {request.mood or 'energetic'}
+        prompt = f"""Find and return the REAL official lyrics for the song "{request.title}" by {request.artist}.
 
-Write ONLY the lyrics text with section markers like [Verse 1], [Chorus], [Verse 2], [Bridge], [Outro].
-Make the lyrics fit the genre and mood. Be creative and poetic. Write 20-30 lines total.
-Do not add any explanation, just the lyrics."""
+IMPORTANT RULES:
+- Return the ACTUAL lyrics of this real song if it exists
+- Use correct section markers: [Verse 1], [Chorus], [Verse 2], [Bridge], [Outro]
+- If you know the song, write the real lyrics as accurately as possible
+- If the song does not exist or you cannot recall the lyrics, write "[Info] Paroles officielles non trouvees pour ce titre." on the first line, then write original lyrics inspired by the genre "{request.genre or 'Electronic'}" and mood "{request.mood or 'energetic'}"
+- Write ONLY the lyrics text, no explanations"""
 
         response = await chat.send_message(UserMessage(text=prompt))
 
@@ -626,7 +632,7 @@ Do not add any explanation, just the lyrics."""
                 })
                 time_offset += 3 if is_section else 5
 
-        return {"lyrics": lyrics_data, "title": request.title, "artist": request.artist, "source": "ai_generated"}
+        return {"lyrics": lyrics_data, "title": request.title, "artist": request.artist, "source": "ai_lyrics_search"}
     except Exception as e:
         logger.error(f"Lyrics generation error: {str(e)}")
         raise HTTPException(status_code=500, detail=f"AI error: {str(e)}")

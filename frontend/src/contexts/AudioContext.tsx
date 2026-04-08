@@ -252,8 +252,11 @@ export function AudioProvider({ children }: { children: ReactNode }) {
 
       setCurrentTrack(track);
 
-      // Demo tracks don't have URIs — just set the track info
-      if (!track.uri) {
+      // Determine the audio URI
+      let audioUri = track.uri;
+      
+      // If no URI at all (pure demo metadata), just display track info
+      if (!audioUri) {
         setDuration(track.duration || 0);
         setIsLoading(false);
         return;
@@ -270,7 +273,7 @@ export function AudioProvider({ children }: { children: ReactNode }) {
 
       // Create and load sound
       const { sound } = await Audio.Sound.createAsync(
-        { uri: track.uri },
+        { uri: audioUri },
         { 
           shouldPlay: true,
           volume: initialVolume,
